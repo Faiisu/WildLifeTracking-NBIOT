@@ -177,6 +177,9 @@ static const struct sensor_trigger motion_trig = {
 	.chan = SENSOR_CHAN_ACCEL_XYZ,
 };
 
+/* LIS2DH12 CTRL2 bit 0: high-pass filter enabled for the INT1 comparator. */
+#define LIS2DH_CTRL2_HPIS1 BIT(0)
+
 static int accel_configure(void)
 {
 	struct sensor_value val;
@@ -202,6 +205,18 @@ static int accel_configure(void)
 		return err;
 	}
 
+	/* The any-motion comparator sees raw acceleration, so gravity would hold INT1
+	 * high. Route the high-pass filter to INT1 (CTRL2 HPIS1, normal mode, output
+	 * data left unfiltered so STREAM still reports the raw value).
+	 */
+	val.val1 = LIS2DH_CTRL2_HPIS1;
+	val.val2 = 0;
+	err = sensor_attr_set(accel, SENSOR_CHAN_ACCEL_XYZ, SENSOR_ATTR_CONFIGURATION, &val);
+	if (err != 0) {
+		LOG_ERR("Enabling INT1 high-pass filter failed: %d", err);
+		return err;
+	}
+
 	val.val1 = CONFIG_ACCEL_TEST_MOTION_THRESHOLD_MS2;
 	val.val2 = 0;
 	err = sensor_attr_set(accel, SENSOR_CHAN_ACCEL_XYZ, SENSOR_ATTR_SLOPE_TH, &val);
@@ -219,9 +234,12 @@ static int accel_configure(void)
 	}
 
 	LOG_INF("LIS2DH12 ready: range +/-%d g, ODR %d Hz, motion threshold %d m/s^2, "
-		"duration %d samples",
+		"duration %d sample(s)",
 		CONFIG_ACCEL_TEST_RANGE_G, CONFIG_ACCEL_TEST_ODR_HZ,
 		CONFIG_ACCEL_TEST_MOTION_THRESHOLD_MS2, CONFIG_ACCEL_TEST_MOTION_DURATION_SAMPLES);
+
+	/* Let the high-pass filter settle on gravity before any trigger is armed. */
+	k_msleep(1000);
 
 	return 0;
 }
