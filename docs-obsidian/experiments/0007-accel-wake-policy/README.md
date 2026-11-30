@@ -42,7 +42,7 @@ effective `prj.conf` and overlays, range, ODR, and thresholds for every run.
 1. Build `myprojects/accel_awake_test` (no LTE, no MQTT) and flash it.
 2. **Interrupt check:** in `INT_TEST` mode, confirm events on tap and shake and
    no events when still. Repeat at several threshold values.
-3. **Recording:** in `STREAM` mode, log `t_ms, x, y, z, |a|` (mg) over a UART
+3. **Recording:** in `STREAM` mode, log `t_ms, x, y, z, |a|` (mg) over a J-Link RTT
    capture for each activity: still, handheld walking, hand-flapping, drop and
    hold, and any available surrogate (for example a glider or a captive bird,
    subject to permits).
@@ -52,7 +52,7 @@ effective `prj.conf` and overlays, range, ODR, and thresholds for every run.
    tuning script with the run.
 
 Timestamps are device uptime in milliseconds as printed by the firmware; record
-how the UART capture clock was aligned.
+how the RTT capture clock was aligned.
 
 ## Runs and evidence
 

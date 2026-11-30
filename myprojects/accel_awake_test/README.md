@@ -47,11 +47,28 @@ is what `sleep_mode_psm` and `sleep_mode_sys_off` currently use.
 
 Source: `docs/policy-logic.html` (exports: `docs/policy-logic.svg`, `docs/policy-logic.png`).
 
-## Reading the output
+## Reading the output (J-Link RTT)
 
-The console is the UART of the board's debug interface. Capture the `STREAM`
-CSV with a serial terminal and keep the raw file, its checksum, and the
-effective configuration with the experiment run record.
+Both `printk` (the `STREAM` CSV) and `LOG_*` go to RTT channel 0. No UART is
+used. The log backend is in drop mode, so the firmware never blocks when no
+debugger is attached, but lines can be lost if the RTT buffer overflows.
+
+View live output with the J-Link RTT Viewer (Device `NRF9160_XXAA`, interface
+SWD, RTT control block auto-detect), or record to a file:
+
+```sh
+JLinkRTTLogger -Device NRF9160_XXAA -If SWD -Speed 4000 -RTTChannel 0 stream.log
+```
+
+Log lines start with a timestamp and level (`[00:00:01.234,000] <inf> ...`).
+CSV rows start with the uptime in milliseconds, so extract them with:
+
+```sh
+grep -E '^[0-9]+,' stream.log > stream.csv
+```
+
+Keep the raw file, its checksum, and the effective configuration with the
+experiment run record.
 
 ## Not verified
 
