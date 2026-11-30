@@ -19,6 +19,7 @@ Key architectural choices, trade-offs, and implementation status for the Cellula
 | ADR 0004 | [[adr/0004-network-priority-nbiot-ltem\|Network Priority (NB-IoT / LTE-M)]] | **Proposed** | Dual-mode `CONFIG_LTE_NETWORK_MODE_LTE_M_NBIOT=y` / `_GPS=y` enabled; carrier selection modem-managed. |
 | ADR 0005 | [[adr/0005-adaptive-stride-backlog-retention\|Adaptive Stride Backlog Retention]] | **Accepted (Implemented)** | Implemented in [[firmware-and-software/gps-mqtt-tracker\|gps_mqtt_tracker]] & [[firmware-and-software/lte-mqtt-tracker\|lte_mqtt_tracker]] (40 entries in RAM, QoS 1 `PUBACK` eviction). |
 | ADR 0006 | [[adr/0006-unified-telemetry-json-schema\|Unified Telemetry JSON Schema]] | **Accepted (Implemented)** | Implemented across all 6 location-publishing firmware apps and [[firmware-and-software/gps-monitoring\|gps_monitoring]] ([[api-contract/mqtt-payload-schema\|Schema]]). |
+| ADR 0007 | [[adr/0007-activity-driven-wake-policy\|Activity-Driven Wake Policy]] | **Proposed** | Design only; no firmware implements it. Depends on [[experiments/0007-accel-wake-policy/README\|Experiment 0007]]. |
 
 ---
 Back to [[README|Documentation Hub]]

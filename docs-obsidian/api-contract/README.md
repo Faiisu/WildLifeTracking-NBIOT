@@ -37,5 +37,9 @@ Interface contracts between the **nRF9160 tracker firmware**, the **MQTT broker*
 - **`gnss != null`** (`source: "gnss"` or `"hybrid"`) → plot `gnss` directly (**0** Cell Geolocation API calls).
 - **`gnss == null && lte != null`** (`source: "lte"`) → resolve `lte` (`mcc`, `mnc`, `tac`, `cid`, `rsrp`, `ncells`) via `cell-geolocation.js`.
 
+## 4. Proposed extensions (not implemented)
+
+[[adr/0007-activity-driven-wake-policy|ADR 0007]] would add activity state, site events, and immobile alerts to the payload. The field names and schema are **not defined**; a follow-up ADR extending [[adr/0006-unified-telemetry-json-schema|ADR 0006]] must specify them first. Clustering of positions across devices (candidate carcass sites, unusual gatherings) would be a responsibility of [[firmware-and-software/gps-monitoring|gps_monitoring]], not of the firmware.
+
 ---
 Back to [[README|Documentation Hub]]

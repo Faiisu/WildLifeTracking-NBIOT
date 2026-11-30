@@ -33,3 +33,10 @@ Although the SparkFun Thing Plus nRF9160 and Circuit Dojo Feather board devicetr
 
 ### 8. eDRX (extended Discontinuous Reception)
 Explicitly disabled in `config/modem.conf` (`CONFIG_LTE_LC_EDRX_MODULE=n`) in both `gps_mqtt_tracker` and `gps_mqtt_stateControl`.
+
+### 9. Activity-Driven Wake Policy (proposed, not implemented)
+A proposed schedule in which accelerometer-derived activity decides how often the tracker takes GNSS fixes and uploads, instead of a fixed `CONFIG_TRACKER_PERIODIC_INTERVAL`. See [ADR 0007](docs-obsidian/adr/0007-activity-driven-wake-policy.md) and [Experiment 0007](docs-obsidian/experiments/0007-accel-wake-policy/README.md).
+
+- **Activity state:** one of `ROOST`, `TRANSIT`, `LANDED_CANDIDATE`, `SITE_CONFIRMED`, `IMMOBILE_ALERT` (proposed names).
+- **Candidate carcass site:** a daytime ground position where a tracked bird stayed within radius R for time T after flight. R and T are not set. Confirmation and multi-bird clustering are server responsibilities.
+- **Immobile alert:** no activity and no displacement for a long daytime period, which may indicate that the bird is dead or incapacitated.
