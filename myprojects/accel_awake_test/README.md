@@ -41,6 +41,12 @@ windows, minimum wake interval, and the immobile timeout.
 the slope attributes and trigger API under `CONFIG_LIS2DH_TRIGGER_NONE=y`, which
 is what `sleep_mode_psm` and `sleep_mode_sys_off` currently use.
 
+## Logic diagram
+
+![Test modes and POLICY wake logic](docs/policy-logic.png)
+
+Source: `docs/policy-logic.html` (exports: `docs/policy-logic.svg`, `docs/policy-logic.png`).
+
 ## Reading the output
 
 The console is the UART of the board's debug interface. Capture the `STREAM`
