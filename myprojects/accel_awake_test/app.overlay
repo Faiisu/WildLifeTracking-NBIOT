@@ -1,0 +1,9 @@
+/*
+ * Route the LIS2DH12 any-motion interrupt to INT1 (P0.29 on the SparkFun Thing
+ * Plus nRF9160, which wires only INT1) and disconnect the internal SDO/SA0
+ * pull-up to reduce quiescent leakage current.
+ */
+&lis2dh {
+	anym-on-int1;
+	disconnect-sdo-sa0-pull-up;
+};

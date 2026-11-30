@@ -1,0 +1,14 @@
+sample:
+  description: Awake-only LIS2DH12 test firmware for XYZ streaming, any-motion interrupt checks, and a dry-run wake policy
+  name: Accelerometer awake test
+
+common:
+  sysbuild: true
+  build_only: true
+  integration_platforms:
+    - sparkfun_thing_plus/nrf9160/ns
+  platform_allow:
+    - sparkfun_thing_plus/nrf9160/ns
+
+tests:
+  app.accel_awake_test: {}

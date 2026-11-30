@@ -1,0 +1,92 @@
+#
+# Copyright (c) 2026 Cellular Asset Tracker Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+menu "Accelerometer awake test"
+
+config ACCEL_TEST_DEFAULT_MODE
+	int "Start-up mode (0 = STREAM, 1 = INT_TEST, 2 = POLICY)"
+	default 0
+	range 0 2
+	help
+	  Mode used at boot. The MODE button (sw0) cycles STREAM -> INT_TEST ->
+	  POLICY at run time.
+
+config ACCEL_TEST_ODR_HZ
+	int "Accelerometer output data rate in Hz"
+	default 10
+	range 1 200
+	help
+	  Must be a rate the LIS2DH12 supports: 1, 10, 25, 50, 100 or 200.
+	  The driver rejects other values at start-up.
+
+config ACCEL_TEST_RANGE_G
+	int "Accelerometer full-scale range in g"
+	default 4
+	range 2 16
+	help
+	  Must be 2, 4, 8 or 16. The driver rejects other values at start-up.
+
+config ACCEL_TEST_MOTION_THRESHOLD_MS2
+	int "Any-motion threshold in m/s^2"
+	default 3
+	range 1 156
+	help
+	  Slope threshold for the any-motion interrupt (about 0.31 m/s^2 per
+	  register step at +/-4 g). Must stay below the configured range.
+
+config ACCEL_TEST_MOTION_DURATION_SAMPLES
+	int "Any-motion duration in ODR samples"
+	default 1
+	range 0 127
+	help
+	  Consecutive samples above the threshold needed to assert the interrupt.
+
+config ACCEL_TEST_WINDOW_MS
+	int "Classifier window length in milliseconds (POLICY mode)"
+	default 2000
+	range 500 10000
+
+config ACCEL_TEST_IDLE_VAR_MG2
+	int "Variance of |a| at or below which a window is STILL (mg^2)"
+	default 400
+	help
+	  Planned, untuned value. Windows between the idle and active variance
+	  keep the previous classification (hysteresis dead band).
+
+config ACCEL_TEST_ACTIVE_VAR_MG2
+	int "Variance of |a| at or above which a window is ACTIVE (mg^2)"
+	default 2500
+	help
+	  Planned, untuned value.
+
+config ACCEL_TEST_WAKE_CONFIRM_WINDOWS
+	int "Consecutive ACTIVE windows before WOULD WAKE"
+	default 2
+	range 1 100
+
+config ACCEL_TEST_SLEEP_CONFIRM_WINDOWS
+	int "Consecutive STILL windows before WOULD SLEEP"
+	default 3
+	range 1 100
+
+config ACCEL_TEST_MIN_WAKE_INTERVAL_S
+	int "Minimum seconds between WOULD WAKE decisions"
+	default 30
+	range 0 86400
+
+config ACCEL_TEST_IMMOBILE_SECONDS
+	int "Seconds without any motion interrupt before WOULD FLAG IMMOBILE"
+	default 600
+	range 10 604800
+	help
+	  Bench-scale value. The real daytime immobility period is not chosen.
+
+config ACCEL_TEST_LED
+	bool "Use LED0 to show events and the selected mode"
+	default y
+
+endmenu
+
+source "Kconfig.zephyr"
