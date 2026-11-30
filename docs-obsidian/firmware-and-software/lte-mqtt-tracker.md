@@ -26,6 +26,7 @@ stateDiagram-v2
     WAIT_NEXT_CYCLE --> CONNECT_LTE: Periodic sleep
 ```
 
+- **LTE connect limit:** `CONNECT_LTE` waits up to `CONFIG_TRACKER_LTE_CONNECT_TIMEOUT` (60 s, planned default) per attempt. After `CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS` (5) failed attempts the tracker deactivates LTE and goes to `WAIT_NEXT_CYCLE` instead of searching forever. Not yet verified on hardware.
 - **Backlog:** Fixed-capacity RAM buffer (40 entries, adaptive stride sampling).
 - **MQTT Payload:** Unified schema (`source: "lte"`, `gnss: null`, `lte: { mcc, mnc, tac, cid, earfcn, pci, rsrp, rsrq, ncells }`). See [[api-contract/mqtt-payload-schema|Unified MQTT Payload Schema]].
 - **Status LED (`led0`):** 2 blinks = LTE registration, 3 = cell scan, 4 = MQTT upload, off = sleep.

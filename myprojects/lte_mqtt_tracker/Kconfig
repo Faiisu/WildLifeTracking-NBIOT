@@ -74,6 +74,22 @@ config TRACKER_PERIODIC_INTERVAL
 	help
 	  Sleep interval in seconds between LTE cell measurement and upload cycles.
 
+config TRACKER_LTE_CONNECT_MAX_ATTEMPTS
+	int "Maximum LTE registration attempts per cycle"
+	range 1 100
+	default 5
+	help
+	  Number of times the tracker waits for LTE registration in one cycle. When
+	  every attempt times out, LTE is deactivated and the tracker sleeps until the
+	  next periodic cycle instead of searching indefinitely.
+
+config TRACKER_LTE_CONNECT_TIMEOUT
+	int "Timeout for each LTE registration attempt (seconds)"
+	range 5 600
+	default 60
+	help
+	  Maximum time in seconds to wait for network registration in one attempt.
+
 config TRACKER_CELL_MEAS_TIMEOUT
 	int "LTE Neighbor Cell Measurement Timeout (seconds)"
 	range 5 300

@@ -233,6 +233,22 @@ int tracker_modem_connect(k_timeout_t timeout)
 	return 0;
 }
 
+/* Stop searching for a network and power down the LTE radio until the next connect. */
+int tracker_modem_deactivate(void)
+{
+	int err;
+
+	err = lte_lc_func_mode_set(LTE_LC_FUNC_MODE_DEACTIVATE_LTE);
+	if (err != 0) {
+		LOG_ERR("Failed to deactivate LTE: %d", err);
+		return err;
+	}
+
+	atomic_clear(&lte_registered);
+	tracker_status_set("LTE DEACTIVATED");
+	return 0;
+}
+
 int tracker_modem_measure_cells(struct tracker_cell_report *out, k_timeout_t timeout)
 {
 	struct lte_lc_ncellmeas_params params = {

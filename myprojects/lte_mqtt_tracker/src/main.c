@@ -51,6 +51,7 @@ static int tracker_init(void)
 int main(void)
 {
 	enum tracker_state state = TRACKER_STATE_CONNECT_LTE;
+	int lte_attempts = 0;
 	int err;
 
 	err = tracker_init();
@@ -64,13 +65,30 @@ int main(void)
 		switch (state) {
 		case TRACKER_STATE_CONNECT_LTE:
 			tracker_ui_set_state(TRACKER_UI_LTE);
-			err = tracker_modem_connect(K_FOREVER);
-			if (err != 0) {
-				LOG_ERR("LTE connect failed: %d; retrying in 2 s", err);
+			err = tracker_modem_connect(K_SECONDS(CONFIG_TRACKER_LTE_CONNECT_TIMEOUT));
+			if (err == 0) {
+				lte_attempts = 0;
+				state = TRACKER_STATE_MEASURE_CELLS;
+				break;
+			}
+
+			lte_attempts++;
+			LOG_ERR("LTE connect failed: %d (attempt %d of %d)", err, lte_attempts,
+				CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS);
+			if (lte_attempts < CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS) {
 				k_sleep(K_SECONDS(2));
 				break;
 			}
-			state = TRACKER_STATE_MEASURE_CELLS;
+
+			/* No network found: stop searching and sleep until the next cycle. */
+			LOG_WRN("No LTE network after %d attempts; sleeping until next cycle",
+				CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS);
+			lte_attempts = 0;
+			err = tracker_modem_deactivate();
+			if (err != 0) {
+				LOG_WRN("LTE stays active while sleeping: %d", err);
+			}
+			state = TRACKER_STATE_WAIT_NEXT_CYCLE;
 			break;
 
 		case TRACKER_STATE_MEASURE_CELLS: {
