@@ -36,13 +36,24 @@
 | :--- | :---: | :---: | :---: | :--- |
 | **GNSS / GPS finding** | ~181 mW | ~5 min (300 s) | ~54,300 mJ (~15.08 mWh) | Cold/challenging acquisition baseline; outdoor Warm/Hot Start or A-GPS not yet measured |
 | **LTE connect + Cell-ID location** | ~150 mW | ~5 s | ~750 mJ (~0.208 mWh) | Serving cell `MCC=520, MNC=3` (~2.5–3.5 s attach + ~1.4 ms cell meas) |
-| **Sleep (`STATE_SLEEP`, System 1)** | ~23 mW | — | ~23 mJ/s (~6.39 µWh/s) | `DEACTIVATE_LTE` + System ON Idle (`W25Q32JV` DPD, `LIS2DH12` ODR=0); likely includes J-Link/RTT debug domain overhead if probe was connected |
+| **Sleep (`STATE_SLEEP`, System 1)** | ~23 mW | — | ~23 mJ/s (~6.39 µWh/s) | `DEACTIVATE_LTE` + System ON Idle (`W25Q32JV` DPD, `LIS2DH12` ODR=0); recordings show 23.4-23.7 mW ([run 001](runs/run-001.md)). User reports about 1 mW less with J-Link/USB disconnected and treats both as equal; cause of the floor not identified |
 | **System OFF (`sleep_mode_sys_off`)** | Pending | — | Pending | Firmware verified on hardware (`RESET_LOW_POWER_WAKE`); standalone current pending |
 
 ### Preliminary Comparison (Derived from Reported Averages)
 
 - Under the observed bench conditions, a ~5 min GNSS search (~15.08 mWh) consumes roughly **72×** the energy of a ~5 s LTE Cell-ID fix (~0.208 mWh).
 - **Trade-off:** LTE Cell-ID saves ~72× acquisition energy and works indoors, but provides tower-level accuracy (~100 m – 3+ km) via server-side geolocation, whereas GNSS provides 2 – 10 m accuracy offline without a tower database.
+
+## Sleep Floor Follow-up
+
+[Run 001](runs/run-001.md) keeps about 23 mW as the working sleep baseline. At that
+level sleep alone costs about 0.55 Wh/day (derived: 23 mW x 24 h). To find the cause,
+test in this order, one change at a time:
+
+1. Fully remove battery, USB and J-Link for at least 10 s, then power from the
+   battery only and press `MODE`.
+2. Repeat with a `release.conf` build of `sleep_mode_psm`.
+3. Repeat with `sleep_mode_sys_off`, recording the firmware and connection state.
 
 ## Next Controlled Runs Needed to Mark `Completed`
 
