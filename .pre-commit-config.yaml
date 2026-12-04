@@ -1,0 +1,11 @@
+# Local hooks. Install: `pipx install pre-commit` (or pip), then `pre-commit install` in the repo root.
+# The same documentation check runs in CI (.github/workflows/docs.yml).
+repos:
+  - repo: local
+    hooks:
+      - id: docs-check
+        name: docs-check (links, wikilinks, canvas, English only, ADR and experiment indexes)
+        entry: python3 .github/scripts/docs-check.py
+        language: system
+        pass_filenames: false
+        always_run: true

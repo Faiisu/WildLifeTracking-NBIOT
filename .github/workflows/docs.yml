@@ -1,0 +1,17 @@
+# Documentation checks (AGENTS.md, "Documents are a single source of truth"): links and anchors, wikilinks,
+# canvas file cards, English only, and the ADR and experiment indexes. Runs on every pull request and every
+# push to main, without a path filter.
+name: docs
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python .github/scripts/docs-check.py
