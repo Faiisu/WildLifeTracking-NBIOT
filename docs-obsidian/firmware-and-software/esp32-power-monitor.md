@@ -4,7 +4,7 @@ tags: [software, micropython, esp32, ina239, power-testing, sqlite]
 category: software
 app_path: myprojects/monitor-application/ESP32-power-monitor
 status: active
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # ESP32 Power Monitor (`myprojects/monitor-application/ESP32-power-monitor/`)
@@ -15,11 +15,13 @@ MicroPython firmware for an **ESP32** reading two **INA239** current/power chann
 
 ```mermaid
 flowchart LR
-    Launcher["run_monitor.sh"] --> Backend["Python Serial Backend (host/serial_monitor.py)"]
+    Launcher["run_monitor.sh"] --> Frontend["Frontend server (host/frontend_server.py, :3100, serves web/)"]
+    Launcher --> Backend["Serial backend + API (host/serial_monitor.py, :3101)"]
     Backend --> Remote["mpremote mount & run"]
     Remote <-->|"USB Serial (JSON frames @ 4 Hz)"| ESP32["ESP32 + Dual INA239 + SSD1306"]
     Backend --> SQLite[("data/esp32_power_monitor.db")]
-    Backend --> UI["Web Dashboard (http://127.0.0.1:3100)"]
+    Frontend -->|"Page at http://127.0.0.1:3100"| UI["Web Dashboard"]
+    UI -->|"API calls to :3101"| Backend
 ```
 
 ## Key Features & Measurement Boundaries

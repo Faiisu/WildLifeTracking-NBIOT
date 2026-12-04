@@ -4,7 +4,7 @@ tags: [firmware, sleep-mode, system-off, lte, mqtt, power-testing]
 category: firmware
 app_path: myprojects/sleep_mode_sys_off
 status: hardware-tested
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # Sleep Mode 2: nRF9160 System OFF (`myprojects/sleep_mode_sys_off/`)
@@ -28,7 +28,8 @@ stateDiagram-v2
     STATE_SYSTEM_OFF --> [*]: Modem shutdown + arm MODE (sw0) -> sys_poweroff()
 ```
 
-- **Clean shutdown:** `lte_lc_power_off()` → `nrf_modem_lib_shutdown()` → `W25Q32JV` flash DPD → `LIS2DH12` ODR=0 → waits for `MODE` button release → arms `GPIO_INT_LEVEL_ACTIVE` on `sw0` (`P0.12`) → `sys_poweroff()`.
+- **At boot:** `suspend_external_flash()` puts the `W25Q32JV` flash into deep power-down once, before modem init.
+- **Clean shutdown (`STATE_SYSTEM_OFF`):** `shutdown_modem_cleanly()` (`lte_lc_power_off()` → `nrf_modem_lib_shutdown()`) → `arm_accel_sys_off_wakeup()` (default `CONFIG_SLEEP_APP_MOTION_WAKEUP=n`: `LIS2DH12` ODR=0) → `arm_button_sys_off_wakeup()` (waits for `MODE` release, arms `GPIO_INT_LEVEL_ACTIVE` on `sw0`, `P0.12`) → `sys_poweroff()`.
 - **MQTT Payload:** Unified schema (`source: "lte"`, `gnss: null`). See [[api-contract/mqtt-payload-schema|Unified MQTT Payload Schema]].
 
 ## Build

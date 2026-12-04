@@ -1,6 +1,6 @@
 sample:
-  description: System 2 deep-sleep firmware using nRF9160 System OFF and LIS2DH12 motion GPIO wake-up
-  name: Sleep Mode 2 (System OFF + Motion Wake-up)
+  description: System 2 deep-sleep firmware using nRF9160 System OFF and MODE button GPIO wake-up (LIS2DH12 motion wake-up off by default)
+  name: Sleep Mode 2 (System OFF + Button Wake-up)
 
 common:
   sysbuild: true

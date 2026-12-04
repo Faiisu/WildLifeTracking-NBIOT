@@ -1,5 +1,5 @@
 sample:
-  description: System 1 deep-sleep firmware using System ON Idle, Modem PSM, 5-min timer, and LIS2DH12 motion wake-up
+  description: System 1 deep-sleep firmware using System ON Idle, Modem PSM, a 30 s wake timer, and MODE button wake-up (LIS2DH12 motion wake-up off by default)
   name: Sleep Mode 1 (System ON Idle + PSM)
 
 common:

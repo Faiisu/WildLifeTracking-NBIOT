@@ -2,7 +2,7 @@
 title: Firmware and Software Catalog
 tags: [firmware, software, index, myprojects, nrf9160]
 category: firmware-and-software
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # Firmware and Software (`myprojects/`)
@@ -11,7 +11,7 @@ Complete catalog of all **nRF Connect SDK v3.3.0** firmware applications and **h
 
 ## 1. Firmware Applications (nRF9160 / Zephyr RTOS)
 
-All tracker and sleep-mode firmware targets `sparkfun_thing_plus/nrf9160/ns` (and `circuitdojo_feather/nrf9160/ns`) with `--sysbuild`, logs via **SEGGER RTT**, connects over **MQTTS `:8883`** (`sec_tag = 24`, QoS 1), and publishes the [[api-contract/mqtt-payload-schema|Unified MQTT JSON Payload Schema]].
+All apps build with `--sysbuild` for `sparkfun_thing_plus/nrf9160/ns`; every app except `accel_awake_test` also allows `circuitdojo_feather/nrf9160/ns`. The tracker, compare, and sleep-mode apps log via **SEGGER RTT**, connect over **MQTTS `:8883`** (`sec_tag = 24`, QoS 1), and publish the [[api-contract/mqtt-payload-schema|Unified MQTT JSON Payload Schema]] to the topic listed in the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]]. `mqtt_connection_test` logs to UART and publishes a static string (QoS 0), not the schema. `accel_awake_test` logs via RTT and has no modem or MQTT code.
 
 | Application | Note | Positioning | Sleep / Wake Policy | Backlog |
 | :--- | :--- | :--- | :--- | :---: |
@@ -22,12 +22,13 @@ All tracker and sleep-mode firmware targets `sparkfun_thing_plus/nrf9160/ns` (an
 | `sleep_mode_psm` | [[firmware-and-software/sleep-mode-psm\|Sleep Mode 1 (PSM)]] | LTE Cell-ID | System ON Idle + PSM/fallback (30 s timer or `MODE`) | Single |
 | `sleep_mode_sys_off` | [[firmware-and-software/sleep-mode-sys-off\|Sleep Mode 2 (System OFF)]] | LTE Cell-ID | `sys_poweroff()` (`MODE` cold-boot wake) | None |
 | `mqtt_connection_test` | [[firmware-and-software/mqtt-connection-test\|MQTT Connection Test]] | None (smoke test) | None (UART console) | None |
+| `accel_awake_test` | [[firmware-and-software/accel-awake-test\|Accelerometer Awake Test]] | None (accelerometer only, no modem) | None (awake-only; `POLICY` mode logs dry-run wake decisions) | None |
 
 ## 2. Host & Monitoring Software (`myprojects/monitor-application/`)
 
 | Application | Note | Stack | Role |
 | :--- | :--- | :--- | :--- |
-| `gps_monitoring` | [[firmware-and-software/gps-monitoring\|GPS Monitoring]] | Node.js + SQLite + Leaflet | Live MQTT subscriber, Cell Geolocation resolver, map UI (`npm test` 18/18 passing) |
+| `gps_monitoring` | [[firmware-and-software/gps-monitoring\|GPS Monitoring]] | Node.js + SQLite + Leaflet | Live MQTT subscriber, Cell Geolocation resolver, map UI |
 | `ESP32-power-monitor` | [[firmware-and-software/esp32-power-monitor\|ESP32 Power Monitor]] | MicroPython + Python + SQLite | Dual-channel INA239 serial power profiler & web graph |
 
 ## 3. System Data Flow
@@ -42,12 +43,14 @@ flowchart LR
         LTE --> JSON
     end
 
-    JSON -->|"MQTTS :8883 (QoS 1, test/nrf91)"| Broker["HiveMQ Cloud"]
-    Broker -->|"Subscribe"| Mon["gps_monitoring (Node.js)"]
+    JSON -->|"MQTTS :8883 (QoS 1, topic per app)"| Broker["HiveMQ Cloud"]
+    Broker -->|"Subscribe (default topic test/nrf91)"| Mon["gps_monitoring (Node.js)"]
     Mon -->|"If gnss == null && lte != null"| Geo["Cell Geolocation API"]
     Geo -->|"lat, lon, acc"| Mon
     Mon -->|"SQLite + SSE /api/events"| UI["Leaflet Map Dashboard"]
 ```
+
+Publish topics differ per app, and the default `gps_monitoring` subscription does not cover all of them. See the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]].
 
 ## 4. Build & J-Link RTT Quick Reference
 

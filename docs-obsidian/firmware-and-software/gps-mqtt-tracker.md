@@ -4,7 +4,7 @@ tags: [firmware, gnss, lte, mqtt, backlog, nrf9160]
 category: firmware
 app_path: myprojects/gps_mqtt_tracker
 status: active
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # GPS MQTT Tracker (`myprojects/gps_mqtt_tracker/`)
@@ -41,7 +41,7 @@ stateDiagram-v2
 
 ## MQTT Payload
 
-Publishes to `test/nrf91` (`WLTK01`, TLS port `8883`, QoS 1) using the unified schema (`source: "gnss"`, `lte: null`). See [[api-contract/mqtt-payload-schema|Unified MQTT Payload Schema]].
+Publishes the unified schema (`source: "gnss"`, `lte: null`). See [[api-contract/mqtt-payload-schema|Unified MQTT Payload Schema]]; topic, client ID, and QoS are in the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]].
 
 ## Build & Local Setup
 

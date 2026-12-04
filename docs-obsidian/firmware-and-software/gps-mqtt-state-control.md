@@ -4,7 +4,7 @@ tags: [firmware, power-testing, state-machine, gnss, lte, mqtt]
 category: firmware
 app_path: myprojects/gps_mqtt_stateControl
 status: active
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # GPS MQTT State Control (`myprojects/gps_mqtt_stateControl/`)
@@ -29,7 +29,7 @@ stateDiagram-v2
 - **`GPS`:** Acquires GNSS fix (180 s timeout; stays in state until `MODE` advances).
 - **`FIX`:** Displays valid GNSS fix or `FIX: null`.
 - **`LTE_NO_PSM` / `LTE_PSM`:** Isolates LTE registration without and with PSM requested.
-- **`MQTT_CONNECT` → `MQTT_SENDING` → `MQTT_DISCONNECT`:** Publishes unified JSON (`source: "gnss"`, `lte: null`, or `gnss: null` when no fix) to `test/nrf91` (TLS `:8883`, QoS 1).
+- **`MQTT_CONNECT` → `MQTT_SENDING` → `MQTT_DISCONNECT`:** Publishes unified JSON (`source: "gnss"`, `lte: null`); topic and QoS are in the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]]. With no fix it publishes `"source":"gnss","gnss":null,"lte":null`, which `gps_monitoring` ignores as invalid (see [[api-contract/mqtt-payload-schema#Backend Resolution Rule|Backend Resolution Rule]]).
 - **`LOW_POWER`:** Deactivates LTE, cancels LED work (`led0` dark), and waits in System ON until `MODE` restarts `GPS`.
 
 ## Build & Host Tests

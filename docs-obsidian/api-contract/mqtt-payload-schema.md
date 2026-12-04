@@ -7,10 +7,19 @@ This document defines the unified JSON payload standard shared by **LTE Cell-ID*
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `device_id` | `string` | Tracker MQTT client ID (e.g., `"WLTK01"` or `"nrf-<IMEI>"`). |
-| `uptime_ms` | `integer` | Device monotonic uptime in milliseconds when the reading was captured. |
-| `source` | `string` | Which positioning subsystems are populated: `"lte"`, `"gnss"`, or `"hybrid"`. |
+| `uptime_ms` | `integer` | Device monotonic uptime (`k_uptime_get()`) in milliseconds, counted from the latest boot. The moment it is taken differs per app; see [`uptime_ms` per app](#uptime_ms-per-app). |
+| `source` | `string` | Which positioning subsystems are populated: `"lte"`, `"gnss"`, or `"hybrid"`. The schema allows `"hybrid"`, but no firmware sends it today (see [Implementations](#implementations)). `gps_mqtt_stateControl` sends `"gnss"` with both objects `null` when it has no fix. |
 | `gnss` | `object \| null` | GNSS PVT fix object, or `null` when only LTE data is reported. |
 | `lte` | `object \| null` | LTE serving and neighbor cell object, or `null` when only GNSS data is reported. |
+
+### `uptime_ms` per app
+
+| App | When `uptime_ms` is taken |
+| :--- | :--- |
+| `gps_mqtt_tracker` | When a valid GNSS PVT fix is converted, just before it is buffered. |
+| `gps_mqtt_stateControl` | When the app enters the `FIX` state, with or without a fix. |
+| `lte_mqtt_tracker`, `sleep_mode_psm`, `sleep_mode_sys_off` | When the neighbour cell measurement result arrives. In `sleep_mode_sys_off` every cycle starts from a cold boot. |
+| `lte_vs_gnss_compare` | LTE publishes: when the cell measurement result arrives. GNSS-only publishes: when the payload is formatted, just before publishing (not the fix time; use `gnss.time` for that). |
 
 ## `gnss` Object (or `null`)
 
@@ -82,6 +91,8 @@ This document defines the unified JSON payload standard shared by **LTE Cell-ID*
 
 ### 3. Hybrid (Both `gnss` and `lte` populated)
 
+The schema and `gps_monitoring` accept this form, but no firmware publishes it today.
+
 ```json
 {
   "device_id": "WLTK01",
@@ -111,16 +122,17 @@ This document defines the unified JSON payload standard shared by **LTE Cell-ID*
 ## Backend Resolution Rule
 
 1. If `gnss != null`, plot `gnss.lat`, `gnss.lon`, and `gnss.acc` directly.
-2. Otherwise, if `lte != null`, resolve `lte` (`mcc`, `mnc`, `tac`, `cid`, `rsrp`, `ncells`) via a Cell Geolocation API (e.g., Google Geolocation, UnwiredLabs, OpenCelliD, or nRF Cloud) to obtain `lat`, `lon`, and `accuracy`.
+2. Otherwise, if `lte != null`, resolve `lte` via a Cell Geolocation provider to obtain `lat`, `lon`, and `accuracy`. The providers, and which of them use the neighbour cells in `ncells`, are listed in the [[api-contract/README#3. Cell Geolocation Resolution Contract|API Contract]].
+3. If both `gnss` and `lte` are `null`, `gps_monitoring` ignores the message as invalid. `gps_mqtt_stateControl` publishes exactly this form (`"source":"gnss","gnss":null,"lte":null`) when it has no fix, so those reports never reach the map.
 
 ## Implementations
 
-- **Firmware (GNSS / LTE / Hybrid publishers):**
+- **Firmware publishers** (no app publishes `"hybrid"` today):
   - [`myprojects/gps_mqtt_tracker/src/tracker_mqtt.c`](../../myprojects/gps_mqtt_tracker/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`)
-  - [`myprojects/gps_mqtt_stateControl/src/tracker_mqtt.c`](../../myprojects/gps_mqtt_stateControl/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`, or `gnss: null` when no fix)
+  - [`myprojects/gps_mqtt_stateControl/src/tracker_mqtt.c`](../../myprojects/gps_mqtt_stateControl/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`; with no fix, `source: "gnss"` and both `gnss` and `lte` `null`)
   - [`myprojects/lte_mqtt_tracker/src/tracker_mqtt.c`](../../myprojects/lte_mqtt_tracker/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
   - [`myprojects/sleep_mode_psm/src/tracker_mqtt.c`](../../myprojects/sleep_mode_psm/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
   - [`myprojects/sleep_mode_sys_off/src/tracker_mqtt.c`](../../myprojects/sleep_mode_sys_off/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
-  - [`myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c`](../../myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c) (`source: "lte"`, `"gnss"`, or `"hybrid"`)
+  - [`myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c`](../../myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c) (`source: "lte"` from stage 1, `"gnss"` from stage 2; the formatter can emit `"hybrid"`, but `main.c` passes only one of `gnss` and `lte` per call)
 - **Software (MQTT subscriber & map UI):**
   - [`myprojects/monitor-application/gps_monitoring/server.js`](../../myprojects/monitor-application/gps_monitoring/server.js) & [`cell-geolocation.js`](../../myprojects/monitor-application/gps_monitoring/cell-geolocation.js) (supports unified `gnss`/`lte`/`hybrid` + backward-compatible legacy flat payloads)
