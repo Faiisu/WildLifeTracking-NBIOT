@@ -41,7 +41,7 @@ flowchart TD
 
 Bridging `JMP2` to **Always on** (center pad to right pad after cutting the default trace):
 - Auto-starts the board immediately when battery/external power is applied.
-- Keeps 3.3 V powered during nRF9160 **System OFF** (required if waking from System OFF via on-board `LIS2DH12` on `P0.29`).
+- Keeps 3.3 V powered during nRF9160 **System OFF**. This was thought necessary for a wake from the on-board `LIS2DH12` (`P0.29`), but in [run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md) the `LIS2DH12` woke the board from System OFF repeatedly with no recorded `JMP2` change.
 - Disables software shutdown of the 3.3 V rail via `P0.31` (`PS_EN`).
 
 ## Related Notes

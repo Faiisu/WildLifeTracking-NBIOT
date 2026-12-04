@@ -14,7 +14,7 @@ Hardware architecture, on-board ICs, power-latch behavior, deep-sleep hardware b
 | Component | Bus / Pin | Role in Project | Low-Power / Deep-Sleep Capability |
 | :--- | :--- | :--- | :--- |
 | **Nordic nRF9160 SiP** | App Core + LTE-M/NB-IoT + GNSS Modem | Primary MCU, cellular radio, GNSS receiver, offloaded TLS sockets | **System ON Idle**, **Modem PSM** (~2.7–4 µA SiP spec), **Radio Off** (`DEACTIVATE_LTE`/`DEACTIVATE_GNSS`), **System OFF** (`sys_poweroff()`). Shared radio requires GPS-first sequencing. |
-| **TI TPS63031 + Power Latch** | `P0.31` (`NRF_PS_EN`), `MODE` (`sw0`, `P0.12`) | Generates 3.3 V rail; latched High by Zephyr (`regulator-always-on`) | On battery/JTAG boot, press `MODE` once. Driving `P0.31` Low cuts 3.3 V completely. Keeping 3.3 V alive in System OFF requires `JMP2 = Always on` (untested). |
+| **TI TPS63031 + Power Latch** | `P0.31` (`NRF_PS_EN`), `MODE` (`sw0`, `P0.12`) | Generates 3.3 V rail; latched High by Zephyr (`regulator-always-on`) | On battery/JTAG boot, press `MODE` once. Driving `P0.31` Low cuts 3.3 V completely. The 3.3 V rail stayed on in System OFF in [run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md) (`JMP2` state not recorded). |
 | **ST LIS2DH12TR Accelerometer** | `&i2c1` (`0x18`), `INT1` on `P0.29` (`accel0`) | Motion detection / wake-up ([[adr/0002-motion-triggered-gps\|ADR 0002]]) | ~2 µA in 8-bit low-power mode; ODR=0 power-down (~0.5 µA). Requires `anym-on-int1` overlay for `P0.29` any-motion. |
 | **Winbond W25Q32JV NOR Flash** | `&spi3` (`cs` `P0.07`, `wp` `P0.08`, `hold` `P0.10`) | 4 MB external storage (`has-dpd`) | Deep Power-Down (DPD) via `CONFIG_PM_DEVICE=y` + `CONFIG_SPI_NOR=y` + `PM_DEVICE_ACTION_SUSPEND`. |
 | **NXP PCF85063A RTC** | `&i2c1` (`0x51`) | External low-power RTC | Sub-µA RTC; no `int-gpios` declared in board DTS. |
@@ -30,7 +30,7 @@ Hardware architecture, on-board ICs, power-latch behavior, deep-sleep hardware b
 | Sleep Mode | Internal Timer? | RAM Preserved? | On-Board `LIS2DH12` Wake? | `MODE` Wake? | Hardware Mod? |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **System ON Idle + PSM / Radio Off** | Yes (`k_sleep`) | Yes | Yes (`P0.29`) | Yes (`P0.12`) | None |
-| **nRF9160 System OFF (`sys_poweroff`)** | No | No | Only with `JMP2 = Always on` | Yes (`P0.12`) | `JMP2 = Always on` for 3.3 V retention |
+| **nRF9160 System OFF (`sys_poweroff`)** | No | No | Yes (`P0.29`): the LIS2DH12 FIFO timer woke the project board 13 times in a row ([run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md)); `JMP2` state not recorded | Yes (`P0.12`) | None observed; `JMP2 = Always on` was thought necessary but was not needed in run 003 if the jumper was unchanged |
 | **Board Power-Latch OFF (`P0.31 = 0`)** | No | No | No (3.3 V off) | Yes | External VBAT wake circuit |
 
 ## 3. Hardware Notes

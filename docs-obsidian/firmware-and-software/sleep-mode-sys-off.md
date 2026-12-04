@@ -3,7 +3,7 @@ title: Sleep Mode 2 — nRF9160 System OFF
 tags: [firmware, sleep-mode, system-off, lte, mqtt, power-testing]
 category: firmware
 app_path: myprojects/sleep_mode_sys_off
-status: hardware-tested (LTE flow only)
+status: hardware-tested
 updated: 2026-12-04
 ---
 
@@ -11,7 +11,7 @@ updated: 2026-12-04
 
 System 2 deep-sleep firmware entering **nRF9160 System OFF** via `sys_poweroff()` (`CONFIG_POWEROFF=y`). It has two flows, selected by `CONFIG_SLEEP_APP_CYCLE_TEST`:
 
-- **Power cycle test (default since 2026-12-04, `y`):** awake for a fixed time, System OFF for a fixed time, repeated. **Builds; not run on hardware.**
+- **Power cycle test (default since 2026-12-04, `y`):** awake for a fixed time, System OFF for a fixed time, repeated. **Run on hardware on 2026-12-04;** cycle timing and System OFF power are in [experiment 0006, run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md).
 - **LTE flow (`n`):** one LTE Cell-ID + MQTT upload, then System OFF until `MODE`. This is the flow that was run on hardware.
 
 ## Power Cycle Test (`CONFIG_SLEEP_APP_CYCLE_TEST=y`)
@@ -21,7 +21,7 @@ System 2 deep-sleep firmware entering **nRF9160 System OFF** via `sys_poweroff()
 3. **Arm the timer:** System OFF on the nRF9160 has no timer wake, only GPIO DETECT and reset. The LIS2DH12 serves as the timer instead, configured over I2C directly (the Zephyr driver does not expose the FIFO): 1 Hz low-power sampling, FIFO mode with the watermark at `CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS` samples (default 10, maximum 32), the watermark routed to INT1 (`P0.29`), and motion interrupts off. Switching the FIFO to bypass first empties it and releases INT1. The app checks that INT1 is low, then arms level sense on it. `MODE` (`sw0`) is armed too.
 4. **System OFF:** `sys_poweroff()`. When the FIFO passes the watermark, INT1 goes high, the board cold-boots, and step 1 runs again.
 
-The sleep time follows the LIS2DH12 internal oscillator and may differ from the setting by about one sample; measure it from the power trace. The cycle needs the 3.3 V rail, and so the LIS2DH12, to stay powered in System OFF (see the System OFF constraints under LTE Flow); if it does not, the board stays off until `MODE` is pressed.
+The sleep time follows the LIS2DH12 internal oscillator and may differ from the setting by about one sample; measure it from the power trace. The cycle needs the 3.3 V rail, and so the LIS2DH12, to stay powered in System OFF; on the project board it did (run 003). If it does not, the board stays off until `MODE` is pressed.
 
 **RTT log (default build; `release.conf` turns logging off):** a banner, the reset cause, the INT1 level at boot (`high` means the LIS2DH12 timer woke the board; `low` means power-on, reset, or `MODE`), the boot time, one `[CYCLE] awake n/N s` line per second, and `[CYCLE] SYSTEM OFF` with the uptime. The busy loop never yields, so the app processes the deferred log queue itself (`LOG_PROCESS()`) after each line. Every wake is a cold boot, so the RTT viewer must reconnect after each one. With a debugger attached the nRF9160 only emulates System OFF, so take power figures from the `release.conf` build without the debugger.
 
@@ -30,7 +30,7 @@ Setting `CONFIG_SLEEP_APP_CYCLE_TEST=n` without removing the two cycle lines fro
 ## LTE Flow (`CONFIG_SLEEP_APP_CYCLE_TEST=n`)
 
 > [!important]
-> **System OFF constraints:** All internal timers and RAM contents are cleared on `sys_poweroff()`. Wake-up performs a full cold boot (`RESET_LOW_POWER_WAKE`). In the LTE flow, wake-up is armed on the **`MODE` button (`sw0`, `P0.12`)** with `LIS2DH12` powered down (`ODR=0`). Using on-board `LIS2DH12` (`P0.29`) instead requires `JMP2 = Always on` on SparkFun Thing Plus nRF9160 (see [[hardware/power-source-startup-troubleshooting|External Power & Power-Latch]]).
+> **System OFF constraints:** All internal timers and RAM contents are cleared on `sys_poweroff()`. Wake-up performs a full cold boot (`RESET_LOW_POWER_WAKE`). In the LTE flow, wake-up is armed on the **`MODE` button (`sw0`, `P0.12`)** with `LIS2DH12` powered down (`ODR=0`). The `LIS2DH12` (`P0.29`) can also wake it: the power cycle test does so ([run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md)), which contradicts the earlier assumption that this needs `JMP2 = Always on` (see [[hardware/power-source-startup-troubleshooting|External Power & Power-Latch]]).
 
 ### State Flow
 

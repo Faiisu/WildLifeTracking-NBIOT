@@ -4,7 +4,7 @@
 
 ## Question and Status
 
-- **Status:** **In progress** (preliminary user-reported bench figures, plus measured windows from the ESP32 monitor in [run 001](runs/run-001.md) (sleep, accelerometer) and [run 002](runs/run-002.md) (LTE, GNSS); the user reported on 2026-12-04 that LTE, GNSS, and accelerometer power tests and position tracking with MQTT delivery are done; controlled repeat runs with archived raw traces and standalone `release.conf` J-Link-disconnected sleep measurements pending).
+- **Status:** **In progress** (preliminary user-reported bench figures, plus measured windows from the ESP32 monitor in [run 001](runs/run-001.md) (sleep, accelerometer) and [run 002](runs/run-002.md) (LTE, GNSS) and [run 003](runs/run-003.md) (System OFF cycle); the user reported on 2026-12-04 that LTE, GNSS, and accelerometer power tests and position tracking with MQTT delivery are done; controlled repeat runs with archived raw traces and standalone `release.conf` J-Link-disconnected sleep measurements pending).
 - **Evidence type:** **Preliminary user-reported bench observations** (summary averages; raw CSV traces, supply voltage, instrument model, and repeat-run standard deviation not yet archived) + **derived arithmetic** ($E = P \times t$).
 - **Date:** 2026-11-25, Asia/Bangkok (UTC+07:00).
 - **Question:** How do LTE Cell-ID positioning, GNSS positioning, and sleep modes (`DEACTIVATE_LTE` + System ON Idle vs `sys_poweroff()`) compare in power, duration, and energy per fix on `sparkfun_thing_plus/nrf9160/ns`?
@@ -37,7 +37,7 @@
 | **GNSS / GPS finding** | ~181 mW | ~5 min (300 s) | ~54,300 mJ (~15.08 mWh) | Cold/challenging acquisition baseline; outdoor Warm/Hot Start or A-GPS not yet measured. Recorded: 183.3 mW over 305 s, 55.9 J ([run 002](runs/run-002.md)) |
 | **LTE connect + Cell-ID location** | ~150 mW | ~5 s | ~750 mJ (~0.208 mWh) | Serving cell `MCC=520, MNC=3` (~2.5–3.5 s attach + ~1.4 ms cell meas). Recorded: 70.8-94.3 mW over 11-15 s, about 1.0-1.1 J; 4 Hz undersamples TX peaks ([run 002](runs/run-002.md)) |
 | **Sleep (`STATE_SLEEP`, System 1)** | ~23 mW | — | ~23 mJ/s (~6.39 µWh/s) | `DEACTIVATE_LTE` + System ON Idle (`W25Q32JV` DPD, `LIS2DH12` ODR=0); recordings show 23.4-23.7 mW ([run 001](runs/run-001.md)). User reports about 1 mW less with J-Link/USB disconnected and treats both as equal; cause of the floor not identified |
-| **System OFF (`sleep_mode_sys_off`)** | Pending | — | Pending | Firmware verified on hardware (`RESET_LOW_POWER_WAKE`); standalone current pending |
+| **System OFF (`sleep_mode_sys_off`)** | ~32 mW (user) | — | ~32 mJ/s | Recorded in the power cycle test: 31.3-32.1 mW (7.60-7.80 mA), higher than System ON sleep; LIS2DH12 FIFO timer wakes work; build and debugger state not recorded ([run 003](runs/run-003.md)) |
 
 ### Preliminary Comparison (Derived from Reported Averages)
 
@@ -54,6 +54,9 @@ test in this order, one change at a time:
    battery only and press `MODE`.
 2. Repeat with a `release.conf` build of `sleep_mode_psm`.
 3. Repeat with `sleep_mode_sys_off`, recording the firmware and connection state.
+   First result: [run 003](runs/run-003.md) measured 7.60-7.80 mA in System OFF, more
+   than the System ON sleep of run 001, so the floor is not set by the SoC state.
+   Build, debugger and `JMP2` state were not recorded; repeat with them recorded.
 
 ## Next Controlled Runs Needed to Mark `Completed`
 
