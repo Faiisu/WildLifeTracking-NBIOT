@@ -11,7 +11,7 @@ Complete catalog of all **nRF Connect SDK v3.3.0** firmware applications and **h
 
 ## 1. Firmware Applications (nRF9160 / Zephyr RTOS)
 
-All apps build with `--sysbuild` for `sparkfun_thing_plus/nrf9160/ns`; every app except `accel_awake_test` and `lte_still_tracker` also allows `circuitdojo_feather/nrf9160/ns`. The tracker, compare, and sleep-mode apps log via **SEGGER RTT**, connect over **MQTTS `:8883`** (`sec_tag = 24`, QoS 1), and publish the [[api-contract/mqtt-payload-schema|Unified MQTT JSON Payload Schema]] to the topic listed in the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]]. `mqtt_connection_test` logs to UART and publishes a static string (QoS 0), not the schema. `accel_awake_test` logs via RTT and has no modem or MQTT code.
+All apps build with `--sysbuild` for `sparkfun_thing_plus/nrf9160/ns`; every app except `accel_awake_test` and `lte_still_tracker` also allows `circuitdojo_feather/nrf9160/ns`. The tracker, compare, and sleep-mode apps log via **SEGGER RTT** (`sleep_mode_sys_off`: UART0 over USB-C instead), connect over **MQTTS `:8883`** (`sec_tag = 24`, QoS 1), and publish the [[api-contract/mqtt-payload-schema|Unified MQTT JSON Payload Schema]] to the topic listed in the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]]. `mqtt_connection_test` logs to UART and publishes a static string (QoS 0), not the schema. `accel_awake_test` logs via RTT and has no modem or MQTT code.
 
 | Application | Note | Positioning | Sleep / Wake Policy | Backlog |
 | :--- | :--- | :--- | :--- | :---: |
