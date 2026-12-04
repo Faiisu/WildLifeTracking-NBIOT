@@ -16,6 +16,7 @@
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/logging/log_ctrl.h>
 #include <zephyr/pm/device.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/poweroff.h>
@@ -595,15 +596,39 @@ static int arm_accel_timer_wakeup(void)
  * started, then System OFF until the LIS2DH12 timer (or MODE) wakes the board
  * with a cold boot, which runs this again.
  */
+/*
+ * The busy loop never yields, so the deferred log thread cannot run. Process
+ * pending messages in this thread so they reach RTT right away. A no-op when
+ * logging is off (release.conf).
+ */
+static void log_flush_now(void)
+{
+	while (LOG_PROCESS()) {
+	}
+}
+
 static void run_cycle_test(void)
 {
 	int err;
 
-	LOG_INF("[CYCLE] AWAKE %d s (CPU busy, modem off)",
-		CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS);
+	/* INT1 still high at boot means the LIS2DH12 FIFO timer woke the board. */
+	if (gpio_is_ready_dt(&accel_irq) &&
+	    gpio_pin_configure_dt(&accel_irq, GPIO_INPUT) == 0) {
+		LOG_INF("[CYCLE] INT1 (P0.%d) at boot: %s", accel_irq.pin,
+			gpio_pin_get_dt(&accel_irq) > 0 ?
+			"high -> woken by the LIS2DH12 timer" :
+			"low -> power-on, reset, or MODE");
+	}
+
+	LOG_INF("[CYCLE] AWAKE %d s (CPU busy, modem off), boot took %lld ms",
+		CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS, k_uptime_get());
+	log_flush_now();
+
 	status_led_set_solid(true);
-	for (int i = 0; i < CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS; i++) {
+	for (int i = 1; i <= CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS; i++) {
 		k_busy_wait(USEC_PER_SEC);
+		LOG_INF("[CYCLE] awake %d/%d s", i, CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS);
+		log_flush_now();
 	}
 	status_led_set_solid(false);
 
@@ -617,7 +642,10 @@ static void run_cycle_test(void)
 		LOG_ERR("MODE button wake-up not armed (%d)", err);
 	}
 
-	LOG_INF("[CYCLE] SYSTEM OFF %d s", CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS);
+	LOG_INF("[CYCLE] SYSTEM OFF %d s (uptime %lld ms)",
+		CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS, k_uptime_get());
+	log_flush_now();
+	/* Give the J-Link host time to read the RTT buffer before power-off. */
 	k_sleep(K_MSEC(150));
 	sys_poweroff();
 }
@@ -630,10 +658,17 @@ int main(void)
 	int err;
 
 	status_led_init();
+#if defined(CONFIG_SLEEP_APP_CYCLE_TEST)
+	LOG_INF("=== System 2 cycle test: %d s awake (CPU busy) -> %d s System OFF ===",
+		CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS, CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS);
+	LOG_INF("Wake source: LIS2DH12 FIFO timer%s",
+		IS_ENABLED(CONFIG_SLEEP_APP_BUTTON_WAKEUP) ? " + MODE button (sw0)" : "");
+#else
 	LOG_INF("=== System 2: LTE(30s) -> Location -> MQTT -> System OFF ===");
 	LOG_INF("Wake source: %s%s",
 		IS_ENABLED(CONFIG_SLEEP_APP_BUTTON_WAKEUP) ? "MODE button (sw0)" : "",
 		IS_ENABLED(CONFIG_SLEEP_APP_MOTION_WAKEUP) ? " + LIS2DH12 motion" : "");
+#endif
 
 	log_reset_cause();
 	suspend_external_flash();
