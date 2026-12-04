@@ -2,6 +2,14 @@
 
 # Solar Power Prototype: BOM, Wiring, and Schematic
 
+> [!warning]
+> **Superseded by a planned power path.** The project board ([[Project-board.canvas]]) plans a
+> different design: a 6 V 1 W / 2 W solar panel into an external **CN3791** MPPT charger that feeds the
+> LiPo on `J5`, and a 3.7 V LiPo with PCM/BMS. Those parts are unchecked on the board (not built or
+> tested). This document predates that plan; its USB-C / onboard-MCP73831 wiring and its 120 g baseline
+> (which does not count a CN3791 board) are kept as written. Before connecting the CN3791, review the
+> onboard MCP73831 that stays on `J5` whenever USB is connected (two chargers on one pack).
+
 Date: 2026-10-17. Revision: A. Status: **Proposed bench prototype only**.
 Evidence: **External references** and schematic connectivity checks; no measured
 electrical, thermal, charging, radio, or mechanical results.

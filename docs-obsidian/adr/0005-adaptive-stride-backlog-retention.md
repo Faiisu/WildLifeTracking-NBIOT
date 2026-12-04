@@ -8,7 +8,7 @@ Ticket 09 (`.scratch/tracker-hardening/issues/09-buffer-fixes-during-lte-outage.
 adds an in-memory backlog so GPS fixes acquired during an LTE/MQTT outage are
 retained and flushed once connectivity returns, instead of being discarded.
 Backlog storage is a small fixed-capacity array in RAM (`CONFIG_TRACKER_BACKLOG_CAPACITY`,
-default 40 entries of `struct tracker_location_fix`) — no flash persistence,
+default 40 entries of `struct tracker_location_fix`; `lte_mqtt_tracker` stores `struct tracker_cell_report`) — no flash persistence,
 no dynamic allocation. With fixed capacity and a potentially unbounded outage
 duration, some entries must eventually be discarded; the question this ADR
 resolves is *which ones*, so the retained set still lets the animal's/asset's

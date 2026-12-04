@@ -1,7 +1,9 @@
 # ADR 0007: Activity-Driven Wake Policy for a Vulture Tracker
 
 ## Status
-Proposed. Nothing in this ADR is implemented or measured. All thresholds,
+Proposed. Nothing in this ADR is implemented in a tracker or measured. The accelerometer half
+(window classifier, hysteresis, immobile flag) exists only as the `POLICY` dry-run mode of
+`myprojects/accel_awake_test`, which logs decisions and drives no radio. All thresholds,
 intervals, and behavioral assumptions are **planned** values that must be
 validated by [Experiment 0007](../experiments/0007-accel-wake-policy/README.md)
 and reviewed by the biologists who own the study.
@@ -27,7 +29,9 @@ backwards from the two outputs above.
 Current code state: no accelerometer logic is integrated into
 `gps_mqtt_tracker` or `gps_mqtt_stateControl`. `sleep_mode_psm` and
 `sleep_mode_sys_off` contain an any-motion path (`CONFIG_SLEEP_APP_MOTION_WAKEUP`)
-that is disabled by default and has not been verified on hardware.
+that is disabled by default, has not been verified on hardware, and cannot work as
+configured, because their `prj.conf` sets `CONFIG_LIS2DH_TRIGGER_NONE=y`.
+`accel_awake_test` exercises the any-motion interrupt on INT1.
 
 ## Decision
 Adopt an activity-driven schedule in which the firmware decides **how often to

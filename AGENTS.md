@@ -29,8 +29,9 @@ Kconfig ownership, build commands, and hardware-only verification boundaries.
 11. Build the changed app with an allowed slash-qualified board target and
    report which hardware/network behavior remains untested.
 
-Do not assume cJSON or an accelerometer library exists. The current MQTT tracker
-uses `snprintf` for JSON, and no LIS2DH12 implementation is checked in.
+Do not assume cJSON exists; the firmware builds JSON with `snprintf`. No tracker
+uses the LIS2DH12 yet; the Zephyr `lis2dh` driver is enabled only in test
+firmware such as `myprojects/accel_awake_test`.
 
 ## Language
 

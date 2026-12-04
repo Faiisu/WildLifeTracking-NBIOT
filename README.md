@@ -14,15 +14,15 @@ To reduce power consumption and avoid LTE/GNSS radio contention on shared-antenn
 
 ## Implemented Features (Code Ground Truth)
 
-* **GNSS Positioning (`tracker_gnss.c`)**: Configures `nrf_modem_gnss` for periodic fixes (`CONFIG_TRACKER_PERIODIC_INTERVAL=300`, `CONFIG_TRACKER_PERIODIC_TIMEOUT=300`), priority mode at startup, optional low-accuracy mode, and optional PVT/NMEA diagnostics over RTT.
+* **GNSS Positioning (`tracker_gnss.c`)**: Configures `nrf_modem_gnss` for periodic fixes (`CONFIG_TRACKER_PERIODIC_INTERVAL=300`, `CONFIG_TRACKER_PERIODIC_TIMEOUT=300`), priority mode at startup, optional low-accuracy mode, and PVT/NMEA diagnostics over RTT (`CONFIG_TRACKER_GNSS_DIAGNOSTICS`, set to `y` in `config/tracker.conf`).
 * **GPS-First Radio Sequencing (`tracker_modem.c`)**: Deactivates LTE (`LTE_LC_FUNC_MODE_DEACTIVATE_LTE`) during GNSS acquisition and activates `LTE_LC_FUNC_MODE_NORMAL` only when fixes are ready to upload.
 * **PSM with Radio-Off Fallback (`tracker_modem.c`)**: Requests 3GPP Power Saving Mode (`TAU=300s`, `active_time=0s`, entry wait `60s`) and deactivates LTE as a fallback if PSM is not granted or times out. (`eDRX` is disabled via `CONFIG_LTE_LC_EDRX_MODULE=n`.)
 * **Outage Backlog (`tracker_backlog.c`)**: Retains up to `CONFIG_TRACKER_BACKLOG_CAPACITY` (default `40`) fixes in a static RAM array using adaptive stride sampling, evicting entries only after QoS 1 `PUBACK`.
 * **MQTT over TLS (`tracker_mqtt.c`)**: Provisions the local `credentials/ca-cert.pem` into modem security tag `24`, authenticates with optional username/password, uses `CONFIG_MQTT_CLIENT_ID` (`"WLTK01"` by default, or `nrf-<IMEI>` via `AT+CGSN` when empty), and formats JSON payloads with `snprintf`.
 * **8-State Manual Power Harness (`gps_mqtt_stateControl`)**: Button-stepped (`MODE` / `sw0`) test firmware isolating `GPS`, `FIX`, `LTE_NO_PSM`, `LTE_PSM`, `MQTT_CONNECT`, `MQTT_SENDING`, `MQTT_DISCONNECT`, and `LOW_POWER`.
 * **Companion Host Tools (`monitor-application/`)**:
-  * [`gps_monitoring`](docs-obsidian/firmware-and-software/gps-monitoring.md): Node.js + Leaflet live MQTT map dashboard with JSONL and optional PostgreSQL storage.
-  * [`ESP32-power-monitor`](docs-obsidian/firmware-and-software/esp32-power-monitor.md): MicroPython INA239 dual-channel power monitor + Python serial backend + InfluxDB 3 Core + browser analysis workspace.
+  * [`gps_monitoring`](docs-obsidian/firmware-and-software/gps-monitoring.md): Node.js + Leaflet live MQTT map dashboard with SQLite storage (`locations.sqlite`) and optional PostgreSQL.
+  * [`ESP32-power-monitor`](docs-obsidian/firmware-and-software/esp32-power-monitor.md): MicroPython INA239 dual-channel power monitor + Python serial backend + SQLite (`data/esp32_power_monitor.db`) + browser analysis workspace.
 
 ---
 
@@ -94,11 +94,13 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
 │
 ├── docs-obsidian/                    # Obsidian vault: guides, ADRs, experiments, hardware specs, and lessons
 │   ├── AI_CODING_GUIDE.md            # Library catalog & rules for AI coding agents
-│   ├── adr/                          # Architectural Decision Records (0001–0005)
+│   ├── adr/                          # Architectural Decision Records
 │   ├── agents/                       # Issue tracker & triage conventions
-│   ├── experiments/                  # Experiment plans, templates, and analysis
-│   ├── hardware/                     # Hardware specs, solar prototype, power checklist
-│   └── l2.md – l8.md                 # Cellular IoT lesson notes
+│   ├── api-contract/                 # MQTT payload schema and broker/API contracts
+│   ├── experiments/                  # Experiment plans, templates, runs, and analysis
+│   ├── firmware-and-software/        # One note per app under myprojects/
+│   ├── hardware/                     # Hardware specs, power design, solar prototype, mass budget
+│   └── lessons/                      # Cellular IoT lesson notes (l2 – l8)
 │
 ├── v3.3.3_practices/                 # Course exercise & solution (_sol) apps
 │   ├── l2_LTE/
@@ -111,13 +113,18 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
 │
 ├── samples/                          # Standalone hardware samples (LIS2DH, sleep, flash, etc.)
 │
-└── myprojects/
+└── myprojects/                       # Firmware and host apps; catalog: docs-obsidian/firmware-and-software/README.md
     ├── gps_mqtt_tracker/             # Primary periodic GNSS -> backlog -> MQTT/TLS tracker
     ├── gps_mqtt_stateControl/        # 8-state MODE-button power-testing harness
+    ├── lte_mqtt_tracker/             # LTE cell-ID tracker
+    ├── lte_vs_gnss_compare/          # Two-stage LTE vs GNSS power comparison
+    ├── sleep_mode_psm/               # Sleep test: System ON idle + PSM
+    ├── sleep_mode_sys_off/           # Sleep test: System OFF
+    ├── accel_awake_test/             # LIS2DH12 stream, interrupt, and wake-policy dry run
     ├── mqtt_connection_test/         # Standalone LTE + TLS + MQTT connectivity test
     └── monitor-application/
-        ├── gps_monitoring/           # Live MQTT map dashboard (Node.js + Leaflet)
-        └── ESP32-power-monitor/      # INA239 dual-channel power monitor + InfluxDB UI
+        ├── gps_monitoring/           # Live MQTT map dashboard (Node.js + SQLite + Leaflet)
+        └── ESP32-power-monitor/      # INA239 dual-channel power monitor (SQLite + web UI)
 ```
 
 ---

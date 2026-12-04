@@ -2,7 +2,7 @@
 title: Hardware Specification
 tags: [hardware, index, sparkfun-nrf9160, power]
 category: hardware
-updated: 2026-11-25
+updated: 2026-12-04
 ---
 
 # Hardware Specification
@@ -20,6 +20,7 @@ Hardware architecture, on-board ICs, power-latch behavior, deep-sleep hardware b
 | **NXP PCF85063A RTC** | `&i2c1` (`0x51`) | External low-power RTC | Sub-µA RTC; no `int-gpios` declared in board DTS. |
 | **GNSS Antenna / COEX0** | `P0.13` (Low at boot), `AT%XCOEX0=1,1,1565,1586` | Enables GNSS LNA/antenna routing | Configured via `CONFIG_MODEM_ANTENNA=y` + `circuitdojo_gnss.c`. |
 | **Microchip MCP73831 Charger** | USB-C `VBUS` → `J5` LiPo (`R12 = 2 kΩ`, ~500 mA ceiling) | On-board single-cell LiPo charger + PMOS (`Q3`) load sharing | Hardware-fixed charge current (`Icharge ≈ 1000 / R12_kΩ`). |
+| **CN3791 MPPT Solar Charger** *(planned)* | 6 V 1 W / 2 W solar panel → CN3791 → `J5` LiPo (3.7 V, PCM/BMS) | External solar charger on the [[Project-board.canvas\|project board]] | Not built or tested. Shares the pack with the onboard MCP73831 when USB is connected; review before wiring. |
 
 > [!caution]
 > On WRL-17354, **`J4` is the LTE U.FL antenna connector** and **`J5` is the LiPo battery connector**. Verify silkscreen and polarity before applying power.

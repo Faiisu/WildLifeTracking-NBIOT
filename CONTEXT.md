@@ -20,22 +20,20 @@ An operating pattern that prevents LTE activity from blocking weak GNSS signals 
 A fixed-capacity RAM buffer (`CONFIG_TRACKER_BACKLOG_CAPACITY`, default `40`, `src/tracker_backlog.c`) that stores `struct tracker_location_fix` entries before upload is attempted. When full, the sampling stride doubles and existing entries are refiltered so retained points stay evenly spaced across the outage. Entries are removed only after QoS 1 `PUBACK` (see [ADR 0005](docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md)).
 
 ### 6. MQTT Publisher (TLS + QoS 1)
-The uplink-only MQTT client (`src/tracker_mqtt.c`) using `mqtt_helper` over modem-offloaded sockets (`CONFIG_NET_SOCKETS_OFFLOAD=y`). It provisions `credentials/ca-cert.pem` into modem security tag `24`, authenticates with optional username/password, sets client ID from `CONFIG_MQTT_CLIENT_ID` (`"WLTK01"` by default, or `nrf-<IMEI>` when empty), and publishes JSON payloads:
-
-```json
-{"lat":13.756331,"lon":100.501765,"alt":12.5,"acc":3.2,"time":"2026-08-08T09:30:00Z"}
-```
+The uplink-only MQTT client (`src/tracker_mqtt.c`) using `mqtt_helper` over modem-offloaded sockets (`CONFIG_NET_SOCKETS_OFFLOAD=y`). It provisions `credentials/ca-cert.pem` into modem security tag `24`, authenticates with optional username/password, sets client ID from `CONFIG_MQTT_CLIENT_ID` (`"WLTK01"` by default, or `nrf-<IMEI>` when empty), and publishes JSON payloads in the unified telemetry schema
+([ADR 0006](docs-obsidian/adr/0006-unified-telemetry-json-schema.md); fields and examples:
+[`mqtt-payload-schema.md`](docs-obsidian/api-contract/mqtt-payload-schema.md)), with `"source":"gnss"` and `"lte":null`.
 
 ## Planned / Unimplemented Concepts
 
 ### 7. Accelerometer (LIS2DH / LIS2DH12) & Motion Trigger Events
-Although the SparkFun Thing Plus nRF9160 and Circuit Dojo Feather board devicetrees include an on-board ST `lis2dh` at `&i2c1` (`0x18`, `irq-gpios` on `gpio0` pin `29`) and standalone examples exist under `samples/accelerometer/` and `samples/tracker/`, **no accelerometer driver or motion wake-up logic is currently integrated into `gps_mqtt_tracker` or `gps_mqtt_stateControl`**. See [ADR 0002](docs-obsidian/adr/0002-motion-triggered-gps.md) and [lis2dh12.md](docs-obsidian/hardware/lis2dh12.md).
+Although the SparkFun Thing Plus nRF9160 and Circuit Dojo Feather board devicetrees include an on-board ST `lis2dh` at `&i2c1` (`0x18`, `irq-gpios` on `gpio0` pin `29`) and standalone examples exist under `samples/accelerometer/` and `samples/tracker/`, **no accelerometer driver or motion wake-up logic is currently integrated into `gps_mqtt_tracker` or `gps_mqtt_stateControl`**. The Zephyr `lis2dh` driver is enabled only in test firmware: `accel_awake_test` (streaming, any-motion interrupt on INT1, wake-policy dry run), and `sleep_mode_psm`, `sleep_mode_sys_off`, and `lte_vs_gnss_compare`, which use it to keep the sensor powered down. See [ADR 0002](docs-obsidian/adr/0002-motion-triggered-gps.md) and [lis2dh12.md](docs-obsidian/hardware/lis2dh12.md).
 
 ### 8. eDRX (extended Discontinuous Reception)
 Explicitly disabled in `config/modem.conf` (`CONFIG_LTE_LC_EDRX_MODULE=n`) in both `gps_mqtt_tracker` and `gps_mqtt_stateControl`.
 
-### 9. Activity-Driven Wake Policy (proposed, not implemented)
-A proposed schedule in which accelerometer-derived activity decides how often the tracker takes GNSS fixes and uploads, instead of a fixed `CONFIG_TRACKER_PERIODIC_INTERVAL`. See [ADR 0007](docs-obsidian/adr/0007-activity-driven-wake-policy.md) and [Experiment 0007](docs-obsidian/experiments/0007-accel-wake-policy/README.md).
+### 9. Activity-Driven Wake Policy (proposed, not implemented in a tracker)
+A proposed schedule in which accelerometer-derived activity decides how often the tracker takes GNSS fixes and uploads, instead of a fixed `CONFIG_TRACKER_PERIODIC_INTERVAL`. Only its accelerometer half exists, as the `POLICY` dry-run mode of `myprojects/accel_awake_test`, which logs decisions and drives no radio. See [ADR 0007](docs-obsidian/adr/0007-activity-driven-wake-policy.md) and [Experiment 0007](docs-obsidian/experiments/0007-accel-wake-policy/README.md).
 
 - **Activity state:** one of `ROOST`, `TRANSIT`, `LANDED_CANDIDATE`, `SITE_CONFIRMED`, `IMMOBILE_ALERT` (proposed names).
 - **Candidate carcass site:** a daytime ground position where a tracked bird stayed within radius R for time T after flight. R and T are not set. Confirmation and multi-bird clustering are server responsibilities.

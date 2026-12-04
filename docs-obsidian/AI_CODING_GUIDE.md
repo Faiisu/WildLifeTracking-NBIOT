@@ -12,9 +12,10 @@ third-party dependency directory in this repository.
 
 > [!IMPORTANT]
 > Treat source code, `Kconfig`, and `prj.conf` as authoritative. Some top-level
-> prose describes planned features. There is currently no LIS2DH12 driver and
-> no cJSON library in the code. JSON in `gps_mqtt_tracker` is built with
-> `snprintf`.
+> prose describes planned features. No tracker application uses the LIS2DH12
+> yet: the Zephyr `lis2dh` driver is enabled only in test firmware
+> (`accel_awake_test`, and the sleep and compare apps that power it down).
+> There is no cJSON library in the code. JSON is built with `snprintf`.
 
 ## 1. Repository map
 
@@ -30,6 +31,7 @@ third-party dependency directory in this repository.
 | `myprojects/gps_mqtt_tracker/` | Integrated GNSS-to-MQTT/TLS tracker | Primary application |
 | `myprojects/gps_mqtt_stateControl/` | 8-state MODE-button power-test harness | Power characterization firmware |
 | `myprojects/mqtt_connection_test/` | Standalone LTE + TLS + MQTT test | Credential/broker verification |
+| `myprojects/` (other apps) | LTE tracker, sleep-mode, LTE vs GNSS, and accelerometer test firmware | [Firmware catalog](firmware-and-software/README.md) |
 | `docs-obsidian/adr/` | Architectural decisions and constraints | Read before changing protocols |
 
 Folders without `_sol` are course exercises and may contain intentional gaps.
@@ -95,7 +97,9 @@ Check `k_sem_take` results whenever a finite timeout is used.
 Register one module per C file and prefer `LOG_*` over `printf`/`printk`.
 Do not include secrets, PSKs, passwords, or complete certificates in logs.
 `release.conf` deliberately disables logging, console, assertions, and thread
-names for the Lesson 8 release build.
+names: for the Lesson 8 release build, and as the power-measurement overlay of
+`accel_awake_test`, `lte_vs_gnss_compare`, `sleep_mode_psm`, and
+`sleep_mode_sys_off` (`-DEXTRA_CONF_FILE=release.conf`).
 
 ### 3.3 Nordic DK buttons and LEDs
 
@@ -321,7 +325,9 @@ course banners; it is not a runtime service.
 
 Each application is a separate Zephyr app:
 
-- `CMakeLists.txt` locates Zephyr and adds `src/main.c`.
+- `CMakeLists.txt` locates Zephyr and adds the app's sources (`src/main.c`, plus
+  the module files of the tracker apps); the tracker apps also load
+  `config/*.conf` fragments through `EXTRA_CONF_FILE`.
 - `Kconfig` defines application-owned `CONFIG_*` symbols and then sources
   `Kconfig.zephyr`.
 - `prj.conf` and any application-owned fragments loaded by `CMakeLists.txt`
@@ -363,7 +369,7 @@ west flash
 west build -t menuconfig
 
 # Build a lesson solution
-west build -p always -b sparkfun_thing_plus/nrf9160/ns \
+west build -p always -b nrf9160dk/nrf9160/ns \
   v3.3.3_practices/l4_MQTT/l4_e1_sol --sysbuild
 ```
 
@@ -376,7 +382,8 @@ radio coverage, and reachable servers.
 Expected verification layers:
 
 1. Build with no Kconfig warnings or compiler errors.
-2. Flash and confirm modem initialization in serial logs.
+2. Flash and confirm modem initialization in the logs (SEGGER RTT for the
+   `myprojects/` firmware, UART for `mqtt_connection_test` and the lessons).
 3. Confirm home/roaming registration before network operations.
 4. For GNSS, test outdoors with a suitable antenna and verify a valid PVT fix.
 5. For MQTT, observe CONNACK/SUBACK and verify the published topic externally.
@@ -447,4 +454,4 @@ After editing:
 - `docs-obsidian/lessons/l2.md` through `docs-obsidian/lessons/l8.md` — lesson explanations
 - `docs-obsidian/api-contract/mqtt-payload-schema.md` — unified MQTT JSON payload schema
 - `docs-obsidian/adr/` — protocol, security, GNSS, and network-mode decisions
-- `myprojects/gps_mqtt_tracker/README.md` — primary application usage
+- `docs-obsidian/firmware-and-software/gps-mqtt-tracker.md` — primary application usage

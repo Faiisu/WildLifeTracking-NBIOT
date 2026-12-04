@@ -1,7 +1,8 @@
 # ADR 0004: Cellular Network Priority (NB-IoT first, then LTE-M fallback)
 
 ## Status
-Proposed
+Proposed. Not implemented as decided: no app sets a mode preference or search order, so the SDK default
+`CONFIG_LTE_MODE_PREFERENCE_LTE_M_PLMN_PRIO` applies (LTE-M first), and no app requests eDRX.
 
 ## Context
 The tracker will operate in low-power cellular network environments. The user prioritized NB-IoT first (narrowband, lower power, better coverage) and LTE-M second.
