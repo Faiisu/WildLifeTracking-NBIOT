@@ -169,6 +169,22 @@ static void status_led_set_solid(bool on)
 }
 #endif
 
+/*
+ * Suspend the console UART right before System OFF. Its sleep pinctrl state
+ * disconnects TX/RX; a TX pin left driving high would feed current into the
+ * USB serial bridge when that bridge is unpowered (battery operation).
+ */
+static void suspend_console_uart(void)
+{
+#if DT_HAS_CHOSEN(zephyr_console) && defined(CONFIG_SERIAL) && defined(CONFIG_PM_DEVICE)
+	const struct device *uart = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+
+	if (device_is_ready(uart)) {
+		(void)pm_device_action_run(uart, PM_DEVICE_ACTION_SUSPEND);
+	}
+#endif
+}
+
 static void suspend_external_flash(void)
 {
 #if DT_NODE_HAS_STATUS(DT_NODELABEL(w25q32jv), okay) && \
@@ -598,7 +614,7 @@ static int arm_accel_timer_wakeup(void)
  */
 /*
  * The busy loop never yields, so the deferred log thread cannot run. Process
- * pending messages in this thread so they reach RTT right away. A no-op when
+ * pending messages in this thread so they reach the UART right away. A no-op when
  * logging is off (release.conf).
  */
 static void log_flush_now(void)
@@ -645,8 +661,9 @@ static void run_cycle_test(void)
 	LOG_INF("[CYCLE] SYSTEM OFF %d s (uptime %lld ms)",
 		CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS, k_uptime_get());
 	log_flush_now();
-	/* Give the J-Link host time to read the RTT buffer before power-off. */
+	/* Let the UART backend finish sending before power-off. */
 	k_sleep(K_MSEC(150));
+	suspend_console_uart();
 	sys_poweroff();
 }
 #endif /* CONFIG_SLEEP_APP_CYCLE_TEST */
@@ -763,6 +780,7 @@ int main(void)
 
 			LOG_INF("Entering nRF9160 System OFF now (press MODE button to wake)...");
 			k_sleep(K_MSEC(150));
+			suspend_console_uart();
 			sys_poweroff();
 			break;
 		}
