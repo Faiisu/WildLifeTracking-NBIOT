@@ -46,8 +46,10 @@ prove electrical savings or real button/radio behavior.
 
 ## Method and controls
 
-Follow the [power test procedure](../../../myprojects/gps_mqtt_stateControl/docs/power-testing.md)
-and [state-machine reference](../../../myprojects/gps_mqtt_stateControl/docs/state-machine.md).
+Follow the power test procedure and the state-machine reference, which were removed from the tree in
+commit `cfd8529` (read them with `git show cfd8529^:myprojects/gps_mqtt_stateControl/docs/power-testing.md`
+and `git show cfd8529^:myprojects/gps_mqtt_stateControl/docs/state-machine.md`). The current state
+cycle: [GPS MQTT State Control](../../firmware-and-software/gps-mqtt-state-control.md).
 Use the same board, voltage plane, supply, instrument configuration/calibration,
 SIM, antenna placement, network conditions, and manual hold schedule for paired
 alternatives. Capture actual GNSS session duration and valid/null FIX outcome;
@@ -151,8 +153,8 @@ logging, LED behavior, board/supply, network policy, state sequence, or instrume
 
 ## See also
 
-- [Application README](../../../myprojects/gps_mqtt_stateControl/README.md)
-- [Power test procedure](../../../myprojects/gps_mqtt_stateControl/docs/power-testing.md)
+- [GPS MQTT State Control](../../firmware-and-software/gps-mqtt-state-control.md)
+- Power test procedure: `git show cfd8529^:myprojects/gps_mqtt_stateControl/docs/power-testing.md`
 - [Run form](runs/RUN_TEMPLATE.md)
 - [Experiment template](../TEMPLATE.md)
-- [ESP32 monitor](../../../myprojects/monitor-application/ESP32-power-monitor/README.md)
+- [ESP32 monitor](../../firmware-and-software/esp32-power-monitor.md)

@@ -64,5 +64,5 @@ and unexpected wake-up. Keep excluded cycles and their reasons.
 
 ## See also
 
-- [Power test procedure](../../../../myprojects/gps_mqtt_stateControl/docs/power-testing.md)
+- Power test procedure: `git show cfd8529^:myprojects/gps_mqtt_stateControl/docs/power-testing.md`
 - [Experiment index](../../README.md)

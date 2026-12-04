@@ -9,7 +9,7 @@ on 2026-09-05.
 ## 1. Outstanding design decision — ticket 08 (GNSS priority mode)
 
 Blocked on field data before any code is written. See
-[08-gnss-priority-mode-every-cycle.md](issues/08-gnss-priority-mode-every-cycle.md)
+`issues/08-gnss-priority-mode-every-cycle.md` (removed in commit `cfd8529`)
 for full rationale (Nordic's own guidance says priority mode should be
 reactive, not unconditional every-cycle, because it trades away LTE's TAU
 radio time).

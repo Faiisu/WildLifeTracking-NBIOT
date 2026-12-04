@@ -6,7 +6,7 @@
 
 ## Overview
 
-This repository contains the tracker firmware, a manual state-control power-testing harness, companion host monitoring tools, and Nordic Cellular IoT course exercises. The primary application ([`myprojects/gps_mqtt_tracker`](myprojects/gps_mqtt_tracker/README.md)) acquires GNSS fixes (`latitude`, `longitude`, `altitude`, `accuracy`, UTC `time`), buffers fixes in RAM across outages using **Adaptive Stride Sampling** ([ADR 0005](docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md)), and publishes JSON payloads over **LTE-M / NB-IoT** to an **MQTT broker over TLS** (port `8883`, QoS 1).
+This repository contains the tracker firmware, a manual state-control power-testing harness, companion host monitoring tools, and Nordic Cellular IoT course exercises. The primary application ([`myprojects/gps_mqtt_tracker`](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md)) acquires GNSS fixes (`latitude`, `longitude`, `altitude`, `accuracy`, UTC `time`), buffers fixes in RAM across outages using **Adaptive Stride Sampling** ([ADR 0005](docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md)), and publishes JSON payloads over **LTE-M / NB-IoT** to an **MQTT broker over TLS** (port `8883`, QoS 1).
 
 To reduce power consumption and avoid LTE/GNSS radio contention on shared-antenna hardware, the firmware uses a **GPS-first** sequence: GNSS acquires a fix while LTE is deactivated, then LTE activates to connect and drain the backlog over MQTT before entering **PSM** (or falling back to `LTE_LC_FUNC_MODE_DEACTIVATE_LTE` if PSM is unavailable or times out).
 
@@ -21,14 +21,14 @@ To reduce power consumption and avoid LTE/GNSS radio contention on shared-antenn
 * **MQTT over TLS (`tracker_mqtt.c`)**: Provisions the local `credentials/ca-cert.pem` into modem security tag `24`, authenticates with optional username/password, uses `CONFIG_MQTT_CLIENT_ID` (`"WLTK01"` by default, or `nrf-<IMEI>` via `AT+CGSN` when empty), and formats JSON payloads with `snprintf`.
 * **8-State Manual Power Harness (`gps_mqtt_stateControl`)**: Button-stepped (`MODE` / `sw0`) test firmware isolating `GPS`, `FIX`, `LTE_NO_PSM`, `LTE_PSM`, `MQTT_CONNECT`, `MQTT_SENDING`, `MQTT_DISCONNECT`, and `LOW_POWER`.
 * **Companion Host Tools (`monitor-application/`)**:
-  * [`gps_monitoring`](myprojects/monitor-application/gps_monitoring/README.md): Node.js + Leaflet live MQTT map dashboard with JSONL and optional PostgreSQL storage.
-  * [`ESP32-power-monitor`](myprojects/monitor-application/ESP32-power-monitor/README.md): MicroPython INA239 dual-channel power monitor + Python serial backend + InfluxDB 3 Core + browser analysis workspace.
+  * [`gps_monitoring`](docs-obsidian/firmware-and-software/gps-monitoring.md): Node.js + Leaflet live MQTT map dashboard with JSONL and optional PostgreSQL storage.
+  * [`ESP32-power-monitor`](docs-obsidian/firmware-and-software/esp32-power-monitor.md): MicroPython INA239 dual-channel power monitor + Python serial backend + InfluxDB 3 Core + browser analysis workspace.
 
 ---
 
 ## System Architecture
 
-For state diagrams, module ownership, and synchronization details, see [`CODE_ARCHITECTURE.md`](myprojects/gps_mqtt_tracker/CODE_ARCHITECTURE.md).
+For state diagrams, module ownership, and synchronization details, see [GPS MQTT Tracker: architecture & state machine](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md#architecture--state-machine).
 
 ```mermaid
 graph LR
@@ -76,11 +76,11 @@ graph LR
 * **Nordic nRF Connect SDK (NCS) v3.3.0** (pinned in [`cell-fund.yml`](cell-fund.yml)) and Zephyr `west` toolchain.
 * **Board**: SparkFun Thing Plus nRF9160 (`sparkfun_thing_plus/nrf9160/ns`) or Circuit Dojo Feather nRF9160 (`circuitdojo_feather/nrf9160/ns`).
 * **Debugger / Logs**: SEGGER J-Link + RTT Viewer (both `gps_mqtt_tracker` and `gps_mqtt_stateControl` disable UART/serial console and log over SEGGER RTT only; `mqtt_connection_test` logs to UART).
-* **Active SIM + LTE/GNSS Antennas** and an MQTT broker (e.g. `mosquitto_sub` or [`gps_monitoring`](myprojects/monitor-application/gps_monitoring/README.md)).
+* **Active SIM + LTE/GNSS Antennas** and an MQTT broker (e.g. `mosquitto_sub` or [`gps_monitoring`](docs-obsidian/firmware-and-software/gps-monitoring.md)).
 
 ### Build & Flash
 
-See [`myprojects/gps_mqtt_tracker/README.md`](myprojects/gps_mqtt_tracker/README.md) for local credential/CA setup and build commands, or use [`flash_gps_mqtt_tracker.sh`](flash_gps_mqtt_tracker.sh) to build and program the SparkFun Thing Plus target via `west` and `nrfutil`.
+See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md#build--local-setup) for local credential/CA setup and build commands, or use [`flash_gps_mqtt_tracker.sh`](flash_gps_mqtt_tracker.sh) to build and program the SparkFun Thing Plus target via `west` and `nrfutil`.
 
 ---
 
@@ -126,15 +126,15 @@ See [`myprojects/gps_mqtt_tracker/README.md`](myprojects/gps_mqtt_tracker/README
 
 | What you need | Go to |
 | :--- | :--- |
-| **Run the primary GPS tracker** | [Tracker App README](myprojects/gps_mqtt_tracker/README.md) |
-| **Understand tracker architecture** | [CODE_ARCHITECTURE.md](myprojects/gps_mqtt_tracker/CODE_ARCHITECTURE.md) |
-| **Browse tracker functions** | [CODE_FUNCTIONS.md](myprojects/gps_mqtt_tracker/CODE_FUNCTIONS.md) |
-| **Cold-start & external power troubleshooting** | [POWER_SOURCE_STARTUP_TROUBLESHOOTING.md](myprojects/gps_mqtt_tracker/POWER_SOURCE_STARTUP_TROUBLESHOOTING.md) |
+| **Run the primary GPS tracker** | [GPS MQTT Tracker note](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md) |
+| **Understand tracker architecture** | [Architecture & state machine](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md#architecture--state-machine) |
+| **Browse tracker functions** | [Key modules](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md#key-modules-src) |
+| **Cold-start & external power troubleshooting** | [Power source startup troubleshooting](docs-obsidian/hardware/power-source-startup-troubleshooting.md) |
 | **Configure tracker Kconfig options** | [`Kconfig`](myprojects/gps_mqtt_tracker/Kconfig) |
-| **Run the 8-state power test harness** | [State-Control README](myprojects/gps_mqtt_stateControl/README.md) & [Power Testing](myprojects/gps_mqtt_stateControl/docs/power-testing.md) |
-| **Verify MQTT/TLS credentials isolated** | [MQTT Connection Test README](myprojects/mqtt_connection_test/README.md) |
-| **View GPS fixes on a live map** | [GPS Monitoring README](myprojects/monitor-application/gps_monitoring/README.md) |
-| **Measure power consumption** | [ESP32 Power Monitor README](myprojects/monitor-application/ESP32-power-monitor/README.md) |
+| **Run the 8-state power test harness** | [GPS MQTT State Control note](docs-obsidian/firmware-and-software/gps-mqtt-state-control.md) & [Experiment 0004](docs-obsidian/experiments/0004-state-control-power/README.md) |
+| **Verify MQTT/TLS credentials isolated** | [MQTT Connection Test note](docs-obsidian/firmware-and-software/mqtt-connection-test.md) |
+| **View GPS fixes on a live map** | [GPS Monitoring note](docs-obsidian/firmware-and-software/gps-monitoring.md) |
+| **Measure power consumption** | [ESP32 Power Monitor note](docs-obsidian/firmware-and-software/esp32-power-monitor.md) |
 | **Architectural decisions** | [ADR Records](docs-obsidian/adr/) |
 | **Experiments & hardware docs** | [Experiment Index](docs-obsidian/experiments/README.md) & [docs-obsidian/hardware/](docs-obsidian/hardware/) |
 | **AI agent coding rules** | [AI_CODING_GUIDE.md](docs-obsidian/AI_CODING_GUIDE.md) |

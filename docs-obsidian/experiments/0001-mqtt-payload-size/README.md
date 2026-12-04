@@ -135,5 +135,5 @@ record accepted trade-offs, applicability, and conditions for retesting there.
 - [Experiment index](../README.md)
 - [Experiment template](../TEMPLATE.md)
 - [Architectural decision records](../../adr/)
-- [ESP32 Power Monitor](../../../myprojects/monitor-application/ESP32-power-monitor/README.md)
-- [Tracker architecture](../../../myprojects/gps_mqtt_tracker/CODE_ARCHITECTURE.md)
+- [ESP32 Power Monitor](../../firmware-and-software/esp32-power-monitor.md)
+- [Tracker architecture](../../firmware-and-software/gps-mqtt-tracker.md#architecture--state-machine)

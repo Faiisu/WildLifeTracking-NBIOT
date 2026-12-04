@@ -62,7 +62,7 @@ graph LR
     style Network fill:#e1f5e1
 ```
 
-> For the device state machine and data flow sequence, see [CODE_ARCHITECTURE.md](../myprojects/gps_mqtt_tracker/CODE_ARCHITECTURE.md).
+> For the device state machine and data flow sequence, see [GPS MQTT Tracker: architecture & state machine](firmware-and-software/gps-mqtt-tracker.md#architecture--state-machine).
 
 The application core and modem core are separate. Zephyr runs the application;
 the nRF modem firmware owns cellular radio, GNSS, and offloaded sockets. This is

@@ -91,4 +91,4 @@ changing the primary tracker. No ADR or implementation ticket is required yet.
 ## See also
 
 - [Experiment index](../README.md)
-- [Temporary application](../../../myprojects/gps_mqtt_tracker_temp/README.md)
+- Temporary application: `myprojects/gps_mqtt_tracker_temp/` (removed in commit `f24c51b`)

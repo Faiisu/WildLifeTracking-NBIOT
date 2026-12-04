@@ -79,5 +79,5 @@ conclusion.
 
 - [Experiment template](TEMPLATE.md)
 - [MQTT payload size experiment](0001-mqtt-payload-size/README.md)
-- [ESP32 Power Monitor](../../myprojects/monitor-application/ESP32-power-monitor/README.md)
+- [ESP32 Power Monitor](../firmware-and-software/esp32-power-monitor.md)
 - [Domain documentation conventions](../agents/domain.md)
