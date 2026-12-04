@@ -4,7 +4,7 @@
 
 ## Question and Status
 
-- **Status:** **In progress** (preliminary user-reported bench figures recorded; controlled repeat runs with archived raw traces and standalone `release.conf` J-Link-disconnected sleep measurements pending).
+- **Status:** **In progress** (preliminary user-reported bench figures, plus measured windows from the ESP32 monitor in [run 001](runs/run-001.md) (sleep, accelerometer) and [run 002](runs/run-002.md) (LTE, GNSS); the user reported on 2026-12-04 that LTE, GNSS, and accelerometer power tests and position tracking with MQTT delivery are done; controlled repeat runs with archived raw traces and standalone `release.conf` J-Link-disconnected sleep measurements pending).
 - **Evidence type:** **Preliminary user-reported bench observations** (summary averages; raw CSV traces, supply voltage, instrument model, and repeat-run standard deviation not yet archived) + **derived arithmetic** ($E = P \times t$).
 - **Date:** 2026-11-25, Asia/Bangkok (UTC+07:00).
 - **Question:** How do LTE Cell-ID positioning, GNSS positioning, and sleep modes (`DEACTIVATE_LTE` + System ON Idle vs `sys_poweroff()`) compare in power, duration, and energy per fix on `sparkfun_thing_plus/nrf9160/ns`?
@@ -34,15 +34,15 @@
 
 | Mode / Stage | Reported Avg Power | Reported Duration | Derived Energy | Notes & Limitations |
 | :--- | :---: | :---: | :---: | :--- |
-| **GNSS / GPS finding** | ~181 mW | ~5 min (300 s) | ~54,300 mJ (~15.08 mWh) | Cold/challenging acquisition baseline; outdoor Warm/Hot Start or A-GPS not yet measured |
-| **LTE connect + Cell-ID location** | ~150 mW | ~5 s | ~750 mJ (~0.208 mWh) | Serving cell `MCC=520, MNC=3` (~2.5–3.5 s attach + ~1.4 ms cell meas) |
+| **GNSS / GPS finding** | ~181 mW | ~5 min (300 s) | ~54,300 mJ (~15.08 mWh) | Cold/challenging acquisition baseline; outdoor Warm/Hot Start or A-GPS not yet measured. Recorded: 183.3 mW over 305 s, 55.9 J ([run 002](runs/run-002.md)) |
+| **LTE connect + Cell-ID location** | ~150 mW | ~5 s | ~750 mJ (~0.208 mWh) | Serving cell `MCC=520, MNC=3` (~2.5–3.5 s attach + ~1.4 ms cell meas). Recorded: 70.8-94.3 mW over 11-15 s, about 1.0-1.1 J; 4 Hz undersamples TX peaks ([run 002](runs/run-002.md)) |
 | **Sleep (`STATE_SLEEP`, System 1)** | ~23 mW | — | ~23 mJ/s (~6.39 µWh/s) | `DEACTIVATE_LTE` + System ON Idle (`W25Q32JV` DPD, `LIS2DH12` ODR=0); recordings show 23.4-23.7 mW ([run 001](runs/run-001.md)). User reports about 1 mW less with J-Link/USB disconnected and treats both as equal; cause of the floor not identified |
 | **System OFF (`sleep_mode_sys_off`)** | Pending | — | Pending | Firmware verified on hardware (`RESET_LOW_POWER_WAKE`); standalone current pending |
 
 ### Preliminary Comparison (Derived from Reported Averages)
 
-- Under the observed bench conditions, a ~5 min GNSS search (~15.08 mWh) consumes roughly **72×** the energy of a ~5 s LTE Cell-ID fix (~0.208 mWh).
-- **Trade-off:** LTE Cell-ID saves ~72× acquisition energy and works indoors, but provides tower-level accuracy (~100 m – 3+ km) via server-side geolocation, whereas GNSS provides 2 – 10 m accuracy offline without a tower database.
+- Under the observed bench conditions, a ~5 min GNSS search (~15.08 mWh) consumes roughly **72×** the energy of a ~5 s LTE Cell-ID fix (~0.208 mWh). In the recorded windows the ratio is about 53× ([run 002](runs/run-002.md#interpretation)).
+- **Trade-off:** LTE Cell-ID saves roughly 50-70× acquisition energy and works indoors, but provides tower-level accuracy (~100 m – 3+ km) via server-side geolocation, whereas GNSS provides 2 – 10 m accuracy offline without a tower database.
 
 ## Sleep Floor Follow-up
 

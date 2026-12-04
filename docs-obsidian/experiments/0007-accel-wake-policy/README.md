@@ -4,10 +4,12 @@
 
 ## Question and status
 
-- Status: Planned
-- Evidence type: None yet. Every numeric value on this page is **Planned** or
-  **Illustrative** and is not a result.
-- Owner and dates: Not assigned. No runs recorded.
+- Status: In progress
+- Evidence type: **User-reported** bench run ([run 001](runs/run-001.md)): the user
+  reported on 2026-12-04 that state classification from the accelerometer works.
+  No logs or labeled data are archived, so every threshold and rate on this page
+  is still **Planned** or **Illustrative** and is not a result.
+- Owner and dates: Not assigned. Run 001 reported 2026-12-04.
 - Question: Can the LIS2DH12 any-motion interrupt plus a short window classifier
   (STILL versus ACTIVE) separate roosting, flight, and landed-on-ground behavior
   well enough to drive the state model in
@@ -56,8 +58,11 @@ how the RTT capture clock was aligned.
 
 ## Runs and evidence
 
-None. Create `runs/run-001.md` for the first collection session and record the
-raw-data path, archive location, SHA-256 checksum, units, and excluded cycles.
+- [Run 001](runs/run-001.md): first hardware run of `accel_awake_test`,
+  user-reported; no raw data archived.
+
+For the next collection session, create `runs/run-002.md` and record the raw-data
+path, archive location, SHA-256 checksum, units, and excluded cycles.
 
 ## Analysis
 

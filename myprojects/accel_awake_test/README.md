@@ -6,7 +6,10 @@ modem, LTE, or MQTT code. It exists to validate the wake policy proposed in
 plan in [Experiment 0007](../../docs-obsidian/experiments/0007-accel-wake-policy/README.md).
 
 **Status:** builds for `sparkfun_thing_plus/nrf9160/ns` on NCS v3.3.0.
-**Not tested on hardware.** All thresholds are planned defaults, not tuned values.
+Run on hardware by the user (reported 2026-12-04): power measured, state
+classification works on the bench
+([Experiment 0007, run 001](../../docs-obsidian/experiments/0007-accel-wake-policy/runs/run-001.md)).
+All thresholds are planned defaults, not tuned values.
 
 ## Modes
 

@@ -11,7 +11,7 @@ updated: 2026-12-04
 
 Awake-only test firmware for the on-board **LIS2DH12** accelerometer. It records XYZ data, checks the any-motion interrupt, and runs a dry run of the accelerometer half of the wake policy in [[adr/0007-activity-driven-wake-policy|ADR 0007]]. It has **no modem, LTE, or MQTT code**, publishes nothing, and logs over **SEGGER RTT only** (no UART).
 
-**Hardware status:** the app's [README](../../myprojects/accel_awake_test/README.md) states that it builds for `sparkfun_thing_plus/nrf9160/ns` on NCS v3.3.0 and is **not tested on hardware**. All thresholds are planned, untuned defaults.
+**Hardware status:** builds for `sparkfun_thing_plus/nrf9160/ns` on NCS v3.3.0. Run on hardware by the user (reported 2026-12-04): board power 32.3-32.8 mW while awake, and state classification works on the bench; no logs archived ([Experiment 0007, run 001](../experiments/0007-accel-wake-policy/runs/run-001.md)). All thresholds are planned, untuned defaults.
 
 ## Modes
 
