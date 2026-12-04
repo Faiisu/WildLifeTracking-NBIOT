@@ -15,7 +15,8 @@ third-party dependency directory in this repository.
 > prose describes planned features. The main trackers do not use the LIS2DH12.
 > The Zephyr `lis2dh` driver is enabled only in test and prototype firmware
 > (`accel_awake_test` and `lte_still_tracker`, which use its any-motion
-> interrupt, and the sleep and compare apps that power it down).
+> interrupt; `sleep_mode_sys_off`, which uses its FIFO watermark as a System OFF
+> wake timer; and `sleep_mode_psm` and `lte_vs_gnss_compare`, which power it down).
 > There is no cJSON library in the code. JSON is built with `snprintf`.
 
 ## 1. Repository map

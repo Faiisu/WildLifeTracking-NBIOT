@@ -23,7 +23,7 @@ Interface contracts between the **nRF9160 tracker firmware**, the **MQTT broker*
 | `lte_mqtt_tracker` | `config/mqtt.conf` | empty → `nrf-<IMEI>` | `test/nrf91/cell` | 1 |
 | `lte_vs_gnss_compare` | `prj.conf` | `WLTK01` | `test/nrf91` | 1 |
 | `sleep_mode_psm` | `prj.conf` | `WLTK01` | `test/nrf91` | 1 |
-| `sleep_mode_sys_off` | `prj.conf` | `WLTK01` | `test/nrf91` | 1 |
+| `sleep_mode_sys_off` (LTE flow only, `CONFIG_SLEEP_APP_CYCLE_TEST=n`) | `prj.conf` | `WLTK01` | `test/nrf91` | 1 |
 | `lte_still_tracker` | `prj.conf` | empty → `nrf-<IMEI>` | `test/nrf91` | 1 |
 | `mqtt_connection_test` | `config/mqtt.conf` (`CONFIG_MQTT_TEST_*`) | `mqtt-connection-test` | `test/nrf91` (static string, not the schema) | 0 |
 

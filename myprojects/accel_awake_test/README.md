@@ -42,7 +42,8 @@ windows, minimum wake interval, and the immobile timeout.
 
 `prj.conf` uses `CONFIG_LIS2DH_TRIGGER_GLOBAL_THREAD=y`. The driver compiles out
 the slope attributes and trigger API under `CONFIG_LIS2DH_TRIGGER_NONE=y`, which
-is what `sleep_mode_psm` and `sleep_mode_sys_off` currently use.
+is what `sleep_mode_psm` and `sleep_mode_sys_off` currently use (`sleep_mode_sys_off`
+writes the FIFO registers over I2C directly for its wake timer).
 
 ## Logic diagram
 

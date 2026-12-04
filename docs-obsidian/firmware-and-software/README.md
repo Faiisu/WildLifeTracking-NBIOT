@@ -20,7 +20,7 @@ All apps build with `--sysbuild` for `sparkfun_thing_plus/nrf9160/ns`; every app
 | `lte_mqtt_tracker` | [[firmware-and-software/lte-mqtt-tracker\|LTE Cell MQTT Tracker]] | LTE Cell-ID | Periodic `k_sleep` + PSM | RAM (40) |
 | `lte_vs_gnss_compare` | [[firmware-and-software/lte-vs-gnss-compare\|LTE vs GNSS Compare]] | Stage 1 LTE + Stage 2 GNSS | Instant `MODE` abort → Sleep → `MODE` next stage | Single |
 | `sleep_mode_psm` | [[firmware-and-software/sleep-mode-psm\|Sleep Mode 1 (PSM)]] | LTE Cell-ID | System ON Idle + PSM/fallback (30 s timer or `MODE`) | Single |
-| `sleep_mode_sys_off` | [[firmware-and-software/sleep-mode-sys-off\|Sleep Mode 2 (System OFF)]] | LTE Cell-ID | `sys_poweroff()` (`MODE` cold-boot wake) | None |
+| `sleep_mode_sys_off` | [[firmware-and-software/sleep-mode-sys-off\|Sleep Mode 2 (System OFF)]] | Default: none (power cycle test). Optional: LTE Cell-ID | Default: 10 s CPU busy → 10 s `sys_poweroff()`, woken by the LIS2DH12 FIFO watermark. LTE flow: `MODE` cold-boot wake | None |
 | `lte_still_tracker` | [[firmware-and-software/lte-still-tracker\|LTE Still Tracker]] | LTE Cell-ID primary; GNSS site refine and no-coverage fallback | System ON idle + timer; LIS2DH12 any-motion states ([[adr/0008-lte-primary-activity-tracking\|ADR 0008]]) | RAM (20) |
 | `mqtt_connection_test` | [[firmware-and-software/mqtt-connection-test\|MQTT Connection Test]] | None (smoke test) | None (UART console) | None |
 | `accel_awake_test` | [[firmware-and-software/accel-awake-test\|Accelerometer Awake Test]] | None (accelerometer only, no modem) | None (awake-only; `POLICY` mode logs dry-run wake decisions) | None |
