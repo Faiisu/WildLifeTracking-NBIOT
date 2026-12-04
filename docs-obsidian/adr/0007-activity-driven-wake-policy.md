@@ -1,7 +1,9 @@
 # ADR 0007: Activity-Driven Wake Policy for a Vulture Tracker
 
 ## Status
-Proposed. Nothing in this ADR is implemented in a tracker or validated. Experiment 0007 has one
+Proposed. Partly superseded by [ADR 0008](0008-lte-primary-activity-tracking.md), which makes
+LTE the primary position source and replaces the GNSS cadence of `TRANSIT` below.
+Nothing in this ADR is implemented in a tracker or validated. Experiment 0007 has one
 user-reported bench run of the classifier and no recorded data (no RTT log was captured). The accelerometer half
 (window classifier, hysteresis, immobile flag) exists only as the `POLICY` dry-run mode of
 `myprojects/accel_awake_test`, which logs decisions and drives no radio. All thresholds,

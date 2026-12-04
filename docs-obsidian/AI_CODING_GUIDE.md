@@ -12,9 +12,10 @@ third-party dependency directory in this repository.
 
 > [!IMPORTANT]
 > Treat source code, `Kconfig`, and `prj.conf` as authoritative. Some top-level
-> prose describes planned features. No tracker application uses the LIS2DH12
-> yet: the Zephyr `lis2dh` driver is enabled only in test firmware
-> (`accel_awake_test`, and the sleep and compare apps that power it down).
+> prose describes planned features. The main trackers do not use the LIS2DH12.
+> The Zephyr `lis2dh` driver is enabled only in test and prototype firmware
+> (`accel_awake_test` and `lte_still_tracker`, which use its any-motion
+> interrupt, and the sleep and compare apps that power it down).
 > There is no cJSON library in the code. JSON is built with `snprintf`.
 
 ## 1. Repository map
@@ -98,8 +99,8 @@ Register one module per C file and prefer `LOG_*` over `printf`/`printk`.
 Do not include secrets, PSKs, passwords, or complete certificates in logs.
 `release.conf` deliberately disables logging, console, assertions, and thread
 names: for the Lesson 8 release build, and as the power-measurement overlay of
-`accel_awake_test`, `lte_vs_gnss_compare`, `sleep_mode_psm`, and
-`sleep_mode_sys_off` (`-DEXTRA_CONF_FILE=release.conf`).
+`accel_awake_test`, `lte_still_tracker`, `lte_vs_gnss_compare`,
+`sleep_mode_psm`, and `sleep_mode_sys_off` (`-DEXTRA_CONF_FILE=release.conf`).
 
 ### 3.3 Nordic DK buttons and LEDs
 

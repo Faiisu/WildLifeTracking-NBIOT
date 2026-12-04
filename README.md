@@ -121,6 +121,7 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
     ├── sleep_mode_psm/               # Sleep test: System ON idle + PSM
     ├── sleep_mode_sys_off/           # Sleep test: System OFF
     ├── accel_awake_test/             # LIS2DH12 stream, interrupt, and wake-policy dry run
+    ├── lte_still_tracker/            # Prototype: LTE-primary, accelerometer-driven tracker (ADR 0008)
     ├── mqtt_connection_test/         # Standalone LTE + TLS + MQTT connectivity test
     └── monitor-application/
         ├── gps_monitoring/           # Live MQTT map dashboard (Node.js + SQLite + Leaflet)
