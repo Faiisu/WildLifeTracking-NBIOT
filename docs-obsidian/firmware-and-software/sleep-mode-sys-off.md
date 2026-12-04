@@ -23,6 +23,8 @@ System 2 deep-sleep firmware entering **nRF9160 System OFF** via `sys_poweroff()
 
 The sleep time follows the LIS2DH12 internal oscillator and may differ from the setting by about one sample; measure it from the power trace. The cycle needs the 3.3 V rail, and so the LIS2DH12, to stay powered in System OFF (see the System OFF constraints under LTE Flow); if it does not, the board stays off until `MODE` is pressed.
 
+**RTT log (default build; `release.conf` turns logging off):** a banner, the reset cause, the INT1 level at boot (`high` means the LIS2DH12 timer woke the board; `low` means power-on, reset, or `MODE`), the boot time, one `[CYCLE] awake n/N s` line per second, and `[CYCLE] SYSTEM OFF` with the uptime. The busy loop never yields, so the app processes the deferred log queue itself (`LOG_PROCESS()`) after each line. Every wake is a cold boot, so the RTT viewer must reconnect after each one. With a debugger attached the nRF9160 only emulates System OFF, so take power figures from the `release.conf` build without the debugger.
+
 Setting `CONFIG_SLEEP_APP_CYCLE_TEST=n` without removing the two cycle lines from `prj.conf` gives a harmless Kconfig warning for each.
 
 ## LTE Flow (`CONFIG_SLEEP_APP_CYCLE_TEST=n`)
