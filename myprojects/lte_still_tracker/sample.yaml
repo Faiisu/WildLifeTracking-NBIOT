@@ -1,0 +1,14 @@
+sample:
+  description: LTE-primary tracker whose reports follow LIS2DH12 activity states, with a GNSS fix to refine a confirmed daytime site (ADR 0008)
+  name: LTE still tracker
+
+common:
+  sysbuild: true
+  build_only: true
+  integration_platforms:
+    - sparkfun_thing_plus/nrf9160/ns
+  platform_allow:
+    - sparkfun_thing_plus/nrf9160/ns
+
+tests:
+  app.lte_still_tracker: {}

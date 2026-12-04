@@ -1,0 +1,208 @@
+#
+# Copyright (c) 2026 Cellular Asset Tracker Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+menu "LTE still tracker: LTE-primary, activity-driven reports"
+
+comment "All values below are planned and untuned (see ADR 0008)."
+
+config STILL_APP_STILL_SECONDS
+	int "Seconds without an any-motion interrupt before the device counts as still"
+	default 120
+	range 5 86400
+	help
+	  Counted from the moment the any-motion interrupt is re-armed. When it
+	  expires in TRANSIT, the device enters LANDED and sends a landing report.
+
+config STILL_APP_MOTION_HOLDOFF_SECONDS
+	int "Seconds the any-motion interrupt stays disarmed after it fires"
+	default 30
+	range 1 3600
+	help
+	  Limits CPU wake-ups during flight to one per holdoff period. Motion
+	  during the holdoff is not observed and counts as activity.
+
+config STILL_APP_MOVE_CONFIRM_WINDOWS
+	int "Consecutive motion windows needed to leave a still state"
+	default 2
+	range 1 20
+	help
+	  An interrupt that fires within one holdoff period after re-arming
+	  continues the run; a longer gap restarts it at one. A single bump does
+	  not start TRANSIT unless this is 1.
+
+config STILL_APP_TRANSIT_REPORT_INTERVAL_SECONDS
+	int "LTE report interval in TRANSIT, in seconds"
+	default 600
+	range 60 86400
+
+config STILL_APP_SITE_CONFIRM_SECONDS
+	int "Seconds still after the landing report before the site is confirmed"
+	default 900
+	range 0 86400
+	help
+	  At confirmation in daytime the device takes one GNSS fix to refine the
+	  site position (STILL_APP_GNSS_SITE_REFINE).
+
+config STILL_APP_HEARTBEAT_HOURS
+	int "LTE heartbeat report interval while still, in hours"
+	default 12
+	range 1 168
+
+config STILL_APP_MIN_REPORT_INTERVAL_SECONDS
+	int "Minimum seconds between two scheduled LTE reports"
+	default 120
+	range 0 86400
+	help
+	  A report requested earlier is delayed, not dropped.
+
+config STILL_APP_GNSS_SITE_REFINE
+	bool "Take one GNSS fix when a site is confirmed in daytime"
+	default y
+
+config STILL_APP_GNSS_TIMEOUT_SECONDS
+	int "GNSS single-fix timeout in seconds"
+	default 300
+	range 30 1800
+
+config STILL_APP_SOAR_SPEED_MS
+	int "GNSS ground speed in m/s above which a still bird counts as soaring"
+	default 3
+	range 1 50
+	help
+	  A refine fix faster than this returns the device to TRANSIT.
+
+config STILL_APP_NO_COVERAGE_FIX_INTERVAL_SECONDS
+	int "Minimum seconds between GNSS fallback fixes without LTE coverage"
+	default 1800
+	range 60 86400
+	help
+	  When LTE registration fails, a GNSS fix is stored in the backlog at
+	  most this often and sent once LTE coverage returns.
+
+config STILL_APP_BACKLOG_SIZE
+	int "Reports kept in RAM while MQTT delivery fails"
+	default 20
+	range 1 100
+	help
+	  When full, the oldest report is dropped. RAM only: lost on reset.
+
+config STILL_APP_UTC_OFFSET_HOURS
+	int "Local time offset from UTC in hours"
+	default 7
+	range -12 14
+
+config STILL_APP_DAY_START_HOUR
+	int "Local hour when daytime starts"
+	default 6
+	range 0 23
+
+config STILL_APP_DAY_END_HOUR
+	int "Local hour when daytime ends"
+	default 18
+	range 0 23
+	help
+	  While the time is unknown (no network or GNSS time yet), the device
+	  treats every hour as daytime.
+
+config STILL_APP_ODR_HZ
+	int "Accelerometer output data rate in Hz"
+	default 10
+	range 1 200
+	help
+	  Must be a rate the LIS2DH12 supports: 1, 10, 25, 50, 100 or 200.
+
+config STILL_APP_RANGE_G
+	int "Accelerometer full-scale range in g"
+	default 4
+	range 2 16
+	help
+	  Must be 2, 4, 8 or 16.
+
+config STILL_APP_MOTION_THRESHOLD_MS2
+	int "Any-motion threshold in m/s^2"
+	default 3
+	range 1 156
+	help
+	  Slope threshold of the high-pass filtered INT1 comparator.
+
+config STILL_APP_MOTION_DURATION_SAMPLES
+	int "Any-motion duration in ODR samples"
+	default 1
+	range 0 127
+	help
+	  Consecutive samples above the threshold needed to assert INT1.
+
+config STILL_APP_LTE_CONNECT_TIMEOUT_SECONDS
+	int "LTE registration timeout in seconds"
+	default 60
+	range 10 600
+
+config STILL_APP_CELL_MEAS_TIMEOUT_SECONDS
+	int "LTE cell measurement timeout in seconds"
+	default 30
+	range 5 180
+
+config TRACKER_MAX_NEIGHBOR_CELLS
+	int "Maximum neighbor cells stored per report"
+	default 6
+	range 0 16
+
+config STILL_APP_STATUS_LED
+	bool "Light LED0 while the radio is in use"
+	default y
+	help
+	  Disable (or use release.conf) during power measurements.
+
+config TRACKER_CIRCUIT_DOJO_GNSS_SETUP
+	bool "Enable Circuit Dojo / SparkFun GNSS power-mode GPIO setup"
+	default n
+	help
+	  Drives the GNSS power-mode GPIO pin low at startup for SparkFun Thing
+	  Plus nRF9160 / Circuit Dojo Feather hardware.
+
+config TRACKER_GNSS_POWER_MODE_PIN
+	int "GNSS power-mode GPIO pin"
+	default 13
+	range 0 31
+	depends on TRACKER_CIRCUIT_DOJO_GNSS_SETUP
+	help
+	  GPIO0 pin driven low at boot to enable GNSS antenna/LNA power.
+
+config MQTT_BROKER_HOSTNAME
+	string "MQTT Broker Hostname"
+	default "test.mosquitto.org"
+
+config MQTT_BROKER_PORT
+	int "MQTT Broker Port"
+	default 8883
+
+config MQTT_PUB_TOPIC
+	string "MQTT Publish Topic"
+	default "test/nrf91"
+
+config MQTT_PUB_QOS
+	int "MQTT publish QoS"
+	range 0 1
+	default 1
+
+config MQTT_CLIENT_ID
+	string "MQTT Client ID (leave blank to use IMEI)"
+	default ""
+
+config MQTT_BROKER_USERNAME
+	string "MQTT broker username"
+	default ""
+	help
+	  Keep real credentials in git-ignored config/mqtt-credentials.conf.
+
+config MQTT_BROKER_PASSWORD
+	string "MQTT broker password"
+	default ""
+	help
+	  Keep real credentials in git-ignored config/mqtt-credentials.conf.
+
+endmenu
+
+source "Kconfig.zephyr"

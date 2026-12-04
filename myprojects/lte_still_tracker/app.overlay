@@ -1,0 +1,18 @@
+/*
+ * Route the LIS2DH12 any-motion interrupt to INT1 (P0.29 on the SparkFun Thing
+ * Plus nRF9160, which wires only INT1) and disconnect the internal SDO/SA0
+ * pull-up to reduce quiescent leakage current.
+ */
+&lis2dh {
+	anym-on-int1;
+	disconnect-sdo-sa0-pull-up;
+};
+
+/*
+ * Detect the INT1 edge on P0.29 with the GPIO PORT/SENSE mechanism instead of
+ * a GPIOTE IN channel, which is the lower-current option while the CPU idles
+ * in System ON. The saving on this board is not measured.
+ */
+&gpio0 {
+	sense-edge-mask = <(1 << 29)>;
+};
