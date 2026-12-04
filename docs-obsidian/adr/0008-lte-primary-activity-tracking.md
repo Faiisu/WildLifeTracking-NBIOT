@@ -75,8 +75,9 @@ LTE and GNSS reports go to the one topic that
 - In areas without LTE-M or NB-IoT coverage the device falls back to GNSS, and its
   energy use approaches that of a GNSS-first design. This is accepted for now.
 - The board's sleep floor ([experiment 0006](../experiments/0006-lte-vs-gnss-and-sleep-power/README.md))
-  dominates the energy budget until it is fixed. A deep-sleep measurement is
-  pending.
+  dominates the energy budget. The deep-sleep measurement found the same floor in
+  System OFF, and the user treats it as a hardware limit; the GNSS window, cap,
+  and battery tiers that follow from it are in [ADR 0009](0009-energy-aware-duty-schedule.md).
 
 ## References
 - [ADR 0007: Activity-Driven Wake Policy](0007-activity-driven-wake-policy.md)

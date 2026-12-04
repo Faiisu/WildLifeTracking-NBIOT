@@ -21,6 +21,7 @@ Key architectural choices, trade-offs, and implementation status for the Cellula
 | ADR 0006 | [[adr/0006-unified-telemetry-json-schema\|Unified Telemetry JSON Schema]] | **Accepted (Implemented)** | Implemented across all 6 location-publishing firmware apps and [[firmware-and-software/gps-monitoring\|gps_monitoring]] ([[api-contract/mqtt-payload-schema\|Schema]]). |
 | ADR 0007 | [[adr/0007-activity-driven-wake-policy\|Activity-Driven Wake Policy]] | **Proposed** (partly superseded by ADR 0008) | No tracker implements it as written ([[adr/0008-lte-primary-activity-tracking\|ADR 0008]] replaces its position source). The `POLICY` dry-run mode of [[firmware-and-software/accel-awake-test\|accel_awake_test]] implements its accelerometer half. Depends on [[experiments/0007-accel-wake-policy/README\|Experiment 0007]]. |
 | ADR 0008 | [[adr/0008-lte-primary-activity-tracking\|LTE-Primary Activity-Driven Tracking]] | **Proposed** | Partly implemented in [[firmware-and-software/lte-still-tracker\|lte_still_tracker]] (`ROOST`, `TRANSIT`, `LANDED`, `SITE`, GNSS refine and fallback); builds, not run on hardware. `IMMOBILE` is not implemented. |
+| ADR 0009 | [[adr/0009-energy-aware-duty-schedule\|Energy-Aware Duty Schedule]] | **Proposed** | Not implemented. Would change [[firmware-and-software/lte-still-tracker\|lte_still_tracker]] (GNSS window and cap, battery tiers). Based on [[experiments/0008-solar-energy-budget-schedule/README\|Experiment 0008]]. |
 
 ---
 Back to [[README|Documentation Hub]]
