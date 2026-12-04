@@ -138,6 +138,7 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
 | **Architectural decisions** | [ADR Records](docs-obsidian/adr/) |
 | **Experiments & hardware docs** | [Experiment Index](docs-obsidian/experiments/README.md) & [docs-obsidian/hardware/](docs-obsidian/hardware/) |
 | **AI agent coding rules** | [AI_CODING_GUIDE.md](docs-obsidian/AI_CODING_GUIDE.md) |
+| **Writing and checking documents** | [AGENTS.md: Documents are a single source of truth](AGENTS.md#documents-are-a-single-source-of-truth) |
 | **Domain glossary** | [CONTEXT.md](CONTEXT.md) |
 
 ---

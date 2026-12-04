@@ -52,6 +52,71 @@ Label planned, measured, simulated, and illustrative information explicitly.
 Base measured conclusions on recorded runs and state the measurement scope,
 units, variation, and limitations. A hypothetical percentage is not a result.
 
+## Documents are a single source of truth
+
+Write every fact, rule, decision, schema, number, or procedure in exactly one
+place. Every other document that needs it links to that place. It does not copy,
+restate, or summarize it in a way that could drift. Owners by kind:
+
+- Decisions and their reasons: one ADR in `docs-obsidian/adr/`, listed in
+  [`docs-obsidian/adr/README.md`](docs-obsidian/adr/README.md). A later ADR
+  supersedes an earlier one explicitly; it does not silently restate it.
+- Measured numbers: the experiment run that measured them, under
+  `docs-obsidian/experiments/<NNNN>-<slug>/`, listed in
+  [`docs-obsidian/experiments/README.md`](docs-obsidian/experiments/README.md).
+  Elsewhere, link to the run instead of repeating the number.
+- Contracts and schemas (MQTT payload, broker, HTTP APIs): `docs-obsidian/api-contract/`.
+- Hardware specs, wiring, power design, and mass budget: one note per subject
+  in `docs-obsidian/hardware/`.
+- Each firmware or host application: one note in `docs-obsidian/firmware-and-software/`.
+  A README inside `myprojects/<app>/` covers only build, run, and test, and links
+  to that note.
+- Dependencies, initialization order, Kconfig ownership, and build rules:
+  [`docs-obsidian/AI_CODING_GUIDE.md`](docs-obsidian/AI_CODING_GUIDE.md).
+- Domain terms: [`CONTEXT.md`](CONTEXT.md).
+- Implementation tickets: `.scratch/<feature-slug>/`.
+- Agent rules: this file; `docs-obsidian/agents/` for the conventions of one skill.
+- The root [`README.md`](README.md) and the hub [`docs-obsidian/README.md`](docs-obsidian/README.md)
+  hold the overview and navigation only, as links.
+
+### Where documents live
+
+- `docs-obsidian/` is the only documentation folder (an Obsidian vault). Do not
+  add a `docs/` folder elsewhere.
+- Inside the vault, link with Obsidian wikilinks (`[[hardware/README|Hardware Spec]]`)
+  as the existing notes do, or with relative Markdown links. Files outside the
+  vault use relative Markdown links, because GitHub does not render wikilinks.
+- Number ADRs and experiments with four digits and add each new one to its index
+  in the same commit.
+- Keep the YAML front matter of a note that has it, and set its `updated:` to the
+  date of the edit.
+
+### Check on every edit of a document
+
+Do this before committing, and say in your report that you did:
+
+1. Search the repo for other places that state the same fact (`git grep` on the
+   key terms, numbers, and file names). Keep the owner, and replace each copy
+   with a link or delete it.
+2. If you changed a fact, update or remove every place that linked to or depended
+   on the old wording.
+3. If no owner exists yet, create it in the right place above, then link to it.
+4. Run `python3 .github/scripts/docs-check.py`. It checks Markdown links and
+   anchors, wikilinks and their headings, the file cards of `.canvas` boards,
+   the English-only rule, and the ADR and experiment indexes. It runs in CI and,
+   where installed, in pre-commit.
+5. Check the content against the system. `docs-check.py` does not, and its
+   0 problems say nothing about whether a document is true. Compare what the
+   document states as the present (paths, Kconfig options and defaults, pins,
+   commands, numbers, and states such as "implemented" or "proposed") with the
+   code, `prj.conf`, the devicetree, and the recorded runs. Report what you
+   compared it with and what you could not check, such as hardware behavior.
+
+After every change to the system (code, Kconfig, overlays, hardware, removal),
+in the same piece of work, find the documents that describe what changed and
+correct them. A change is not done while a document still states the old state
+as the present.
+
 ## Agent skills
 
 ### Issue tracker
