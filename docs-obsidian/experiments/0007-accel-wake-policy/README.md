@@ -7,7 +7,7 @@
 - Status: In progress
 - Evidence type: **User-reported** bench run ([run 001](runs/run-001.md)): the user
   reported on 2026-12-04 that state classification from the accelerometer works.
-  No logs or labeled data are archived, so every threshold and rate on this page
+  No RTT log was captured and no data is labeled, so every threshold and rate on this page
   is still **Planned** or **Illustrative** and is not a result.
 - Owner and dates: Not assigned. Run 001 reported 2026-12-04.
 - Question: Can the LIS2DH12 any-motion interrupt plus a short window classifier
@@ -59,10 +59,15 @@ how the RTT capture clock was aligned.
 ## Runs and evidence
 
 - [Run 001](runs/run-001.md): first hardware run of `accel_awake_test`,
-  user-reported; no raw data archived.
+  user-reported; no RTT log was captured.
 
 For the next collection session, create `runs/run-002.md` and record the raw-data
-path, archive location, SHA-256 checksum, units, and excluded cycles.
+path, archive location, SHA-256 checksum, units, and excluded cycles. Capture the
+RTT output with `JLinkRTTLogger`
+([command](../../firmware-and-software/README.md#4-build--j-link-rtt-quick-reference))
+for the whole session, write it into this experiment's `data/` folder instead of
+`/tmp`, and note the applied motion with times so the `POLICY` decisions can be
+labeled.
 
 ## Analysis
 

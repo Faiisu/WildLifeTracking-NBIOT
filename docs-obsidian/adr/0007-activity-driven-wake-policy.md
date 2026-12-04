@@ -2,7 +2,7 @@
 
 ## Status
 Proposed. Nothing in this ADR is implemented in a tracker or validated. Experiment 0007 has one
-user-reported bench run of the classifier and no archived data. The accelerometer half
+user-reported bench run of the classifier and no recorded data (no RTT log was captured). The accelerometer half
 (window classifier, hysteresis, immobile flag) exists only as the `POLICY` dry-run mode of
 `myprojects/accel_awake_test`, which logs decisions and drives no radio. All thresholds,
 intervals, and behavioral assumptions are **planned** values that must be
