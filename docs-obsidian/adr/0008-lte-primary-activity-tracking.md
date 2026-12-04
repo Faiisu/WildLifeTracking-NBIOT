@@ -5,6 +5,10 @@ Proposed (2026-12-04). Partly implemented in
 [[firmware-and-software/lte-still-tracker|lte_still_tracker]], which builds but has not
 run on hardware. All thresholds and intervals are **planned**, untuned values.
 
+**Partly superseded by [ADR 0009](0009-energy-aware-duty-schedule.md)** (2026-12-04):
+the report timing (a fixed 10 min LTE period) and the GNSS use (no site refine; GNSS
+only after 3 hours without LTE). The rest of this ADR still applies.
+
 This ADR supersedes two parts of [ADR 0007](0007-activity-driven-wake-policy.md):
 the GNSS fix cadence in `TRANSIT`, and the GNSS-first choice of position source.
 The goals, the server-side decisions, and the open risks of ADR 0007 still apply.
@@ -76,8 +80,8 @@ LTE and GNSS reports go to the one topic that
   energy use approaches that of a GNSS-first design. This is accepted for now.
 - The board's sleep floor ([experiment 0006](../experiments/0006-lte-vs-gnss-and-sleep-power/README.md))
   dominates the energy budget. The deep-sleep measurement found the same floor in
-  System OFF, and the user treats it as a hardware limit; the GNSS window, cap,
-  and battery tiers that follow from it are in [ADR 0009](0009-energy-aware-duty-schedule.md).
+  System OFF, and the user treats it as a hardware limit; the schedule that
+  follows from it is in [ADR 0009](0009-energy-aware-duty-schedule.md).
 
 ## References
 - [ADR 0007: Activity-Driven Wake Policy](0007-activity-driven-wake-policy.md)

@@ -97,8 +97,9 @@ Defined in the app's `Kconfig`; `prj.conf` sets the same values as the defaults.
   backlog, and MQTT delivery to `gps_monitoring`.
 - Power in System ON idle with this app is not measured; the board's sleep floor
   ([[experiments/0006-lte-vs-gnss-and-sleep-power/README|experiment 0006]]) is
-  treated as a hardware limit. The schedule changes it implies
-  ([[adr/0009-energy-aware-duty-schedule|ADR 0009]]) are not implemented.
+  treated as a hardware limit. [[adr/0009-energy-aware-duty-schedule|ADR 0009]]
+  replaces this app's report timing and GNSS use with a fixed 10 min LTE period and
+  GNSS only after 3 hours without LTE; that change is not implemented.
 - A feeding bird is active, not still, so a carcass visit with feeding may stay in
   `TRANSIT` and get no GNSS refine (ADR 0008, Consequences).
 - Each false landing during soaring that lasts to the confirmation time costs one
