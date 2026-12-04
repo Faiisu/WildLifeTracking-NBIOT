@@ -12,6 +12,7 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
+#include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -67,7 +68,7 @@ static void lte_blink_work_handler(struct k_work *work)
 }
 #endif
 
-#if defined(CONFIG_SLEEP_APP_MOTION_WAKEUP)
+#if defined(CONFIG_SLEEP_APP_MOTION_WAKEUP) || defined(CONFIG_SLEEP_APP_CYCLE_TEST)
 static const struct gpio_dt_spec accel_irq =
 	GPIO_DT_SPEC_GET(DT_ALIAS(accel0), irq_gpios);
 #endif
@@ -153,6 +154,19 @@ static void status_led_lte_blink_stop(void)
 	(void)gpio_pin_set_dt(&status_led, 0);
 #endif
 }
+
+#if defined(CONFIG_SLEEP_APP_CYCLE_TEST)
+static void status_led_set_solid(bool on)
+{
+#if DT_NODE_HAS_STATUS(DT_ALIAS(led0), okay) && defined(CONFIG_SLEEP_APP_STATUS_LED)
+	if (status_led_ready) {
+		(void)gpio_pin_set_dt(&status_led, on ? 1 : 0);
+	}
+#else
+	ARG_UNUSED(on);
+#endif
+}
+#endif
 
 static void suspend_external_flash(void)
 {
@@ -482,6 +496,133 @@ static int arm_button_sys_off_wakeup(void)
 	return 0;
 }
 
+#if defined(CONFIG_SLEEP_APP_CYCLE_TEST)
+/*
+ * LIS2DH12 registers for the FIFO-watermark timer. The Zephyr lis2dh driver
+ * does not expose the FIFO, so they are written over I2C directly.
+ */
+#define LIS2DH12_REG_WHO_AM_I  0x0F
+#define LIS2DH12_WHO_AM_I_VAL  0x33
+#define LIS2DH12_REG_CTRL1     0x20
+#define LIS2DH12_REG_CTRL3     0x22
+#define LIS2DH12_REG_CTRL5     0x24
+#define LIS2DH12_REG_CTRL6     0x25
+#define LIS2DH12_REG_FIFO_CTRL 0x2E
+#define LIS2DH12_REG_INT1_CFG  0x30
+
+/* CTRL1: ODR 1 Hz (0001), low-power mode (LPen), X/Y/Z enabled. */
+#define LIS2DH12_CTRL1_1HZ_LP_XYZ 0x1F
+/* CTRL3: I1_WTM routes the FIFO watermark to INT1. */
+#define LIS2DH12_CTRL3_I1_WTM     BIT(2)
+/* CTRL5: FIFO_EN. */
+#define LIS2DH12_CTRL5_FIFO_EN    BIT(6)
+/* FIFO_CTRL: FM = 00 bypass (empties the FIFO), 01 FIFO mode; FTH in [4:0]. */
+#define LIS2DH12_FIFO_BYPASS      0x00
+#define LIS2DH12_FIFO_MODE        0x40
+
+static const struct i2c_dt_spec accel_i2c = I2C_DT_SPEC_GET(DT_ALIAS(accel0));
+
+static int accel_write(uint8_t reg, uint8_t val)
+{
+	int err = i2c_reg_write_byte_dt(&accel_i2c, reg, val);
+
+	if (err != 0) {
+		LOG_ERR("LIS2DH12 write 0x%02x=0x%02x failed: %d", reg, val, err);
+	}
+	return err;
+}
+
+/*
+ * Arm the LIS2DH12 as the System OFF wake timer: sample at 1 Hz into an empty
+ * FIFO and assert INT1 when the content exceeds the watermark (FTH), that is
+ * after SLEEP_APP_CYCLE_SLEEP_SECONDS samples. INT1 stays high (level) until
+ * the FIFO is emptied, which the next arm does.
+ */
+static int arm_accel_timer_wakeup(void)
+{
+	const uint8_t fth = CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS - 1;
+	uint8_t who = 0;
+	int err;
+
+	if (!i2c_is_ready_dt(&accel_i2c) || !gpio_is_ready_dt(&accel_irq)) {
+		LOG_ERR("LIS2DH12 I2C bus or IRQ GPIO not ready");
+		return -ENODEV;
+	}
+
+	err = i2c_reg_read_byte_dt(&accel_i2c, LIS2DH12_REG_WHO_AM_I, &who);
+	if (err != 0 || who != LIS2DH12_WHO_AM_I_VAL) {
+		LOG_ERR("LIS2DH12 not found (err %d, WHO_AM_I 0x%02x)", err, who);
+		return (err != 0) ? err : -ENODEV;
+	}
+
+	/* No motion interrupts, active-high INT1, watermark on INT1, FIFO on. */
+	err = accel_write(LIS2DH12_REG_INT1_CFG, 0x00);
+	err = err ? err : accel_write(LIS2DH12_REG_CTRL6, 0x00);
+	err = err ? err : accel_write(LIS2DH12_REG_CTRL3, LIS2DH12_CTRL3_I1_WTM);
+	err = err ? err : accel_write(LIS2DH12_REG_CTRL5, LIS2DH12_CTRL5_FIFO_EN);
+	err = err ? err : accel_write(LIS2DH12_REG_CTRL1, LIS2DH12_CTRL1_1HZ_LP_XYZ);
+	/* Bypass mode empties the FIFO and releases INT1; FIFO mode restarts it. */
+	err = err ? err : accel_write(LIS2DH12_REG_FIFO_CTRL, LIS2DH12_FIFO_BYPASS);
+	err = err ? err : accel_write(LIS2DH12_REG_FIFO_CTRL, LIS2DH12_FIFO_MODE | fth);
+	if (err != 0) {
+		return err;
+	}
+
+	err = gpio_pin_configure_dt(&accel_irq, GPIO_INPUT);
+	if (err != 0) {
+		LOG_ERR("Failed to configure accel IRQ pin as input: %d", err);
+		return err;
+	}
+
+	if (gpio_pin_get_dt(&accel_irq) > 0) {
+		LOG_ERR("INT1 still high after emptying the FIFO; it would wake at once");
+		return -EBUSY;
+	}
+
+	err = gpio_pin_interrupt_configure_dt(&accel_irq, GPIO_INT_LEVEL_ACTIVE);
+	if (err != 0) {
+		LOG_ERR("Failed to arm INT1 level sense for System OFF: %d", err);
+		return err;
+	}
+
+	LOG_INF("LIS2DH12 timer armed: wake on P0.%d after %d samples at 1 Hz",
+		accel_irq.pin, CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS);
+	return 0;
+}
+
+/*
+ * Power-measurement cycle: CPU busy for the awake time with the modem never
+ * started, then System OFF until the LIS2DH12 timer (or MODE) wakes the board
+ * with a cold boot, which runs this again.
+ */
+static void run_cycle_test(void)
+{
+	int err;
+
+	LOG_INF("[CYCLE] AWAKE %d s (CPU busy, modem off)",
+		CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS);
+	status_led_set_solid(true);
+	for (int i = 0; i < CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS; i++) {
+		k_busy_wait(USEC_PER_SEC);
+	}
+	status_led_set_solid(false);
+
+	err = arm_accel_timer_wakeup();
+	if (err != 0) {
+		LOG_ERR("LIS2DH12 timer not armed (%d); only MODE can wake the board", err);
+	}
+
+	err = arm_button_sys_off_wakeup();
+	if (err != 0) {
+		LOG_ERR("MODE button wake-up not armed (%d)", err);
+	}
+
+	LOG_INF("[CYCLE] SYSTEM OFF %d s", CONFIG_SLEEP_APP_CYCLE_SLEEP_SECONDS);
+	k_sleep(K_MSEC(150));
+	sys_poweroff();
+}
+#endif /* CONFIG_SLEEP_APP_CYCLE_TEST */
+
 int main(void)
 {
 	enum app_state state = STATE_START;
@@ -496,6 +637,12 @@ int main(void)
 
 	log_reset_cause();
 	suspend_external_flash();
+
+#if defined(CONFIG_SLEEP_APP_CYCLE_TEST)
+	/* The LTE flow below is not used in the power-measurement cycle. */
+	run_cycle_test();
+	return 0;
+#endif
 
 	err = nrf_modem_lib_init();
 	if (err != 0) {

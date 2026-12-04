@@ -30,9 +30,38 @@ config TRACKER_MAX_NEIGHBOR_CELLS
 	  Maximum number of neighbor cells retained in each cell report JSON
 	  payload.
 
+config SLEEP_APP_CYCLE_TEST
+	bool "Timed cycle: awake, then System OFF for a fixed time, repeated"
+	default n
+	help
+	  Replaces the LTE + MQTT flow with a power-measurement cycle: the CPU
+	  runs (busy, LED0 on) for SLEEP_APP_CYCLE_AWAKE_SECONDS with the modem
+	  never started, then enters System OFF. System OFF has no timer wake on
+	  the nRF9160, so the LIS2DH12 acts as the timer: it samples at 1 Hz into
+	  its FIFO and asserts INT1 (P0.29) when the FIFO watermark is reached,
+	  which wakes the board (cold boot). The MODE button still wakes too.
+	  Needs the 3.3 V rail, and so the LIS2DH12, powered in System OFF.
+
+config SLEEP_APP_CYCLE_AWAKE_SECONDS
+	int "Awake (CPU busy) time per cycle in seconds"
+	default 10
+	range 1 3600
+	depends on SLEEP_APP_CYCLE_TEST
+
+config SLEEP_APP_CYCLE_SLEEP_SECONDS
+	int "System OFF time per cycle in seconds (LIS2DH12 FIFO samples at 1 Hz)"
+	default 10
+	range 2 32
+	depends on SLEEP_APP_CYCLE_TEST
+	help
+	  Sets the FIFO watermark to this many 1 Hz samples (the 32-level FIFO
+	  limits it to 32 s). The real time depends on the LIS2DH12 internal
+	  oscillator and may differ by about one sample; measure it.
+
 config SLEEP_APP_MOTION_WAKEUP
 	bool "Enable LIS2DH12 motion wake-up from System OFF"
 	default n
+	depends on !SLEEP_APP_CYCLE_TEST
 	help
 	  Configures the on-board LIS2DH12 accelerometer (accel0) in low-power
 	  any-motion mode on INT1 (P0.29) and arms GPIO level sense before

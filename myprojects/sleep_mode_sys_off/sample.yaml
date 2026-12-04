@@ -1,5 +1,5 @@
 sample:
-  description: System 2 deep-sleep firmware using nRF9160 System OFF and MODE button GPIO wake-up (LIS2DH12 motion wake-up off by default)
+  description: System 2 deep-sleep firmware using nRF9160 System OFF; default is a timed awake/System OFF power cycle woken by the LIS2DH12 FIFO watermark, optional LTE cell report flow with MODE button wake-up
   name: Sleep Mode 2 (System OFF + Button Wake-up)
 
 common:
