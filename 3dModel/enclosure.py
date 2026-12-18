@@ -201,6 +201,25 @@ def render(items, path, eye, focal):
     writer.Write()
 
 
+def export_parts(parts, out):
+    """Write STL and STEP files; stop if a part is not one closed solid."""
+    for name, part in parts.items():
+        stl = out / f"{name}.stl"
+        cq.exporters.export(part, str(stl), tolerance=0.02,
+                            angularTolerance=0.1)
+        cq.exporters.export(part, str(out / f"{name}.step"))
+        mesh = trimesh.load(stl)
+        solids = part.solids().size()
+        bb = part.val().BoundingBox()
+        mass = ", ".join(f"{m} {part.val().Volume() / 1000 * d:.1f} g"
+                         for m, d in DENSITY.items())
+        print(f"{name}: {bb.xlen:.1f} x {bb.ylen:.1f} x {bb.zlen:.1f} mm, "
+              f"solid {mass}, watertight mesh={mesh.is_watertight}, "
+              f"solids={solids}, zmin={bb.zmin:.2f}")
+        if not mesh.is_watertight or solids != 1 or abs(bb.zmin) > 0.01:
+            raise SystemExit(f"FAIL: {name} is not a printable single solid")
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     base, lid, board = make_base(), make_lid(), make_board()
@@ -222,21 +241,7 @@ def main():
     if held < 1:
         raise SystemExit("FAIL: the snap does not hold the lid")
 
-    for name, part in [("base", base), ("lid", lid_print)]:
-        stl = OUT / f"{name}.stl"
-        cq.exporters.export(part, str(stl), tolerance=0.02,
-                            angularTolerance=0.1)
-        cq.exporters.export(part, str(OUT / f"{name}.step"))
-        mesh = trimesh.load(stl)
-        solids = part.solids().size()
-        bb = part.val().BoundingBox()
-        mass = ", ".join(f"{m} {part.val().Volume() / 1000 * d:.1f} g"
-                         for m, d in DENSITY.items())
-        print(f"{name}: {bb.xlen:.1f} x {bb.ylen:.1f} x {bb.zlen:.1f} mm, "
-              f"solid {mass}, watertight mesh={mesh.is_watertight}, "
-              f"solids={solids}, zmin={bb.zmin:.2f}")
-        if not mesh.is_watertight or solids != 1 or abs(bb.zmin) > 0.01:
-            raise SystemExit(f"FAIL: {name} is not a printable single solid")
+    export_parts({"base": base, "lid": lid_print}, OUT)
 
     grey, blue, green = (.75, .77, .8), (.35, .6, .85), (.1, .5, .25)
     up = lid.translate((0, 0, 22))

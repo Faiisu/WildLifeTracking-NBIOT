@@ -7,41 +7,49 @@ updated: 2026-12-18
 
 # 3D-Printed Enclosure
 
-Status: **Revision 2 (screwless, for demos), CAD only.** It has not been printed, fitted, weighed, or
-tested for water, heat, or radio performance.
+Status: **CAD only.** Nothing here has been printed, fitted, weighed, or tested
+for water, heat, or radio performance. No model has a harness attachment, and
+none is approved for use on a bird.
 
-Scope: the SparkFun Thing Plus nRF9160 board only. The battery, antennas, and
-solar parts stay outside, because their dimensions are not recorded. It has no
-harness attachment and is not approved for use on a bird.
+## Models
 
-## Files
+Each model is a script in `3dModel/` with its dimensions as constants at the top.
+Run `uv run <script>` there to rebuild its output. The script stops if parts
+collide or a mesh is not watertight.
 
-The source is [`enclosure.py`](../../3dModel/enclosure.py); all dimensions are
-constants at its top. Run `uv run enclosure.py` in `3dModel/` to rebuild
-`3dModel/output/`. The script stops if parts collide or a mesh is not watertight.
+| Script | Output | Use |
+| --- | --- | --- |
+| [`demo_tray.py`](../../3dModel/demo_tray.py) | `output/demo_tray/` | **Current demo model.** Open one-piece tray for the board, GPS module, solar panel, and battery |
+| [`enclosure_solar.py`](../../3dModel/enclosure_solar.py) | `output/solar/` | Draft closed box for the same parts, with a snap-fit lid |
+| [`enclosure.py`](../../3dModel/enclosure.py) | `output/` | Closed box for the board only, with a snap-fit lid. The other scripts import its board data. |
 
-| Part | Purpose |
-| --- | --- |
-| `base.stl` | Base with four standoffs and locating pins, and a snap groove in each long wall |
-| `lid.stl` | Snap-on lid with four hold-down posts and pinholes for `MODE` and reset |
+The GPS module sits beside the solar panel, not below it, so that the panel does
+not block the sky. In the draft closed box the board lies face down, and its
+buttons are reached through holes in the floor.
 
 ## Dimension sources
 
 - Plan size and mounting holes: the SparkFun dimension drawing. The holes are
   2.10 in apart and 0.10 in from each end, so the board length is 2.30 in.
-- Overall height of 0.5 in: supplied by the user. The model reserves all of it
-  above the underside of the PCB. Header pins soldered below the board do not fit.
+- Overall height of 0.5 in: supplied by the user. The closed board-only box reserves all
+  of it above the underside of the PCB, so header pins soldered below the board fit
+  only in the demo tray.
 - USB-C, battery connector, U.FL, and button positions: scaled from the drawing
   image. Component heights and the PCB thickness are assumptions.
+- GPS module (5 x 4 x 2 cm) and solar panel (107 x 61 mm): supplied by the user.
+  The panel thickness and the battery size are not known. Each script prints the
+  space that it leaves for the battery.
 
 ## Printing and assembly
 
 - Print all parts in the exported orientation. PETG suits a prototype; ASA suits
   outdoor use. Do not use carbon-filled filament near the antennas.
-- No screws or glue are needed. Set the board on the four pins with USB-C at the
-  large end opening, route the cables, and press the lid down until it clicks.
-- To open it, pry at the notch above the antenna holes.
-- If the lid is too loose or too tight, change `SNAP_BITE` by 0.1 mm and print
-  only the lid again.
-- The openings and the lid joint have no seal. The enclosure is not waterproof.
+- No screws or glue are needed.
+- Demo tray: slide the USB-C end of the board under the two fixed hooks, then press
+  the other end down until the clip holds it. Set the GPS module in its frame, the
+  battery between the corner posts, and the panel on the posts.
+- Closed boxes: set the board on its pins, route the cables, and press the lid down
+  until it clicks. Pry at the notch in the end wall to open it. If the fit is wrong,
+  change `SNAP_BITE` by 0.1 mm and print only the lid again.
+- No model is sealed or waterproof.
 - Count the printed mass in the [[hardware/tracker-mass-constraint|mass budget]].
