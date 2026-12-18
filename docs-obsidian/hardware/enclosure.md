@@ -36,9 +36,8 @@ buttons are reached through holes in the floor.
   only in the demo tray.
 - USB-C, battery connector, U.FL, and button positions: scaled from the drawing
   image. Component heights and the PCB thickness are assumptions.
-- GPS module (5 x 4 x 2 cm) and solar panel (107 x 61 mm): supplied by the user.
-  The panel thickness and the battery size are not known. Each script prints the
-  space that it leaves for the battery.
+- GPS module (5 x 4 x 2 cm), battery (6 x 4 x 0.5 cm), and solar panel
+  (107 x 61 mm): supplied by the user. The panel thickness is not known.
 
 ## Printing and assembly
 
@@ -47,7 +46,7 @@ buttons are reached through holes in the floor.
 - No screws or glue are needed.
 - Demo tray: slide the USB-C end of the board under the two fixed hooks, then press
   the other end down until the clip holds it. Set the GPS module in its frame, the
-  battery between the corner posts, and the panel on the posts.
+  battery in the low frame between the corner posts, and the panel on the posts.
 - Closed boxes: set the board on its pins, route the cables, and press the lid down
   until it clicks. Pry at the notch in the end wall to open it. If the fit is wrong,
   change `SNAP_BITE` by 0.1 mm and print only the lid again.

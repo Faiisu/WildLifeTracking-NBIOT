@@ -21,12 +21,15 @@ OUT = e.OUT / "demo_tray"
 GPS_X, GPS_Y, GPS_Z = 50.0, 40.0, 20.0
 PANEL_X, PANEL_Y = 107.0, 61.0
 PANEL_T = 2.5  # assumed; previews only
+BATT_X, BATT_Y, BATT_Z = 60.0, 40.0, 5.0
 
 FLOOR = 1.6
 RIM_T, RIM_H = 1.6, 4.0
 FIT = 0.5  # clearance on each side of the GPS module and panel
 RIB_T, RIB_H = 1.6, 8.0
-POST_H = 20.0  # battery space below the panel
+BATT_FIT = 1.0  # loose on purpose: a pouch cell can swell
+BATT_RIB_H = 4.0
+POST_H = 20.0  # level with the GPS module, so neither shades the other
 POST_LEG, LEDGE, POST_LIP = 12.0, 6.0, 3.0
 
 # Board: header pins (about 8.5 mm) fit below it.
@@ -49,6 +52,8 @@ IN_X = BOARD_X0 + e.BOARD_L + END_GAP + RIB_T
 BY = IN_Y - 1.0 - e.BOARD_W / 2
 PX0 = (IN_X - PANEL_X) / 2
 PY0 = FIT + RIB_T
+BATT_X0 = (IN_X - BATT_X) / 2
+BATT_Y0 = PY0 + PANEL_Y - BATT_Y - 4.0  # near the board connector
 
 
 def place(x, y):
@@ -79,11 +84,10 @@ def panel_posts():
     return out
 
 
-def gps_frame():
-    """Corner-free frame; the openings let the cable out on any side."""
-    x0, x1 = GPS_X0 - FIT, GPS_X0 + GPS_X + FIT
-    y0, y1 = GPS_Y0 - FIT, GPS_Y0 + GPS_Y + FIT
-    z0, z1 = FLOOR - 0.2, FLOOR + RIB_H
+def frame(x, y, w, l, fit, h):
+    """Open-cornered frame round a w x l part; cables leave through the gaps."""
+    x0, x1, y0, y1 = x - fit, x + w + fit, y - fit, y + l + fit
+    z0, z1 = FLOOR - 0.2, FLOOR + h
     out = cq.Workplane("XY")
     for a, b in ((x0 + 4, x0 + 18), (x1 - 18, x1 - 4)):
         out = out.union(block(a, b, y0 - RIB_T, y0, z0, z1))
@@ -124,7 +128,9 @@ def make_tray():
     c = (IN_X / 2, IN_Y / 2, 0)
     tray = rbox(w, l, FLOOR + RIM_H, 3.0).cut(
         rbox(IN_X, IN_Y, 20, 1.4, 0, FLOOR)).translate(c)
-    return tray.union(panel_posts()).union(gps_frame()).union(board_mount())
+    return tray.union(panel_posts()).union(board_mount()).union(
+        frame(GPS_X0, GPS_Y0, GPS_X, GPS_Y, FIT, RIB_H)).union(
+        frame(BATT_X0, BATT_Y0, BATT_X, BATT_Y, BATT_FIT, BATT_RIB_H))
 
 
 def make_board():
@@ -139,11 +145,8 @@ def main():
                 FLOOR, FLOOR + GPS_Z)
     panel = block(PX0, PX0 + PANEL_X, PY0, PY0 + PANEL_Y,
                   LEDGE_Z, LEDGE_Z + PANEL_T)
-    # Battery space between the panel posts.
-    batt = block(PX0 + LEDGE + 1, PX0 + PANEL_X - LEDGE - 1,
-                 PY0, PY0 + PANEL_Y, FLOOR, LEDGE_Z - 1)
-    bb = batt.val().BoundingBox()
-    print(f"battery space: {bb.xlen:.0f} x {bb.ylen:.0f} x {bb.zlen:.0f} mm")
+    batt = block(BATT_X0, BATT_X0 + BATT_X, BATT_Y0, BATT_Y0 + BATT_Y,
+                 FLOOR, FLOOR + BATT_Z)
     items = {"tray": tray, "board": board, "gps": gps, "panel": panel,
              "battery": batt}
     names = list(items)
@@ -166,7 +169,7 @@ def main():
     parts = [(tray, grey, 1), (board, green, 1), (gps, gold, 1)]
     e.render([(tray, grey, 1)], OUT / "preview_tray.png", eye, mid)
     e.render(parts + [(panel, navy, 1)], OUT / "preview_demo.png", eye, mid)
-    e.render(parts + [(batt, red, .4)], OUT / "preview_no_panel.png",
+    e.render(parts + [(batt, red, 1)], OUT / "preview_no_panel.png",
              (IN_X / 2 + 1, IN_Y / 2 + 20, 260), mid)
 
 

@@ -24,6 +24,7 @@ OUT = e.OUT / "solar"
 GPS_X, GPS_Y, GPS_Z = 40.0, 50.0, 20.0
 PANEL_X, PANEL_Y = 107.0, 61.0
 PANEL_T = 2.5  # assumed; previews only
+BATT_X, BATT_Y, BATT_Z = 40.0, 60.0, 5.0
 
 WALL, FLOOR, LID_T = e.WALL, e.FLOOR, e.LID_T
 GPS_GAP = 0.5  # on each side
@@ -149,17 +150,16 @@ def main():
     top = RIM_Z + LID_T
     panel = block(PANEL_X0, PANEL_X0 + PANEL_X, -PANEL_Y / 2, PANEL_Y / 2,
                   top, top + PANEL_T)
-    # Largest battery beside the board, leaving 10 mm for its plug and wires.
-    batt = block(2, 102, -CAV_W / 2 + 1.5, BY - e.BOARD_W / 2 - 10,
-                 FLOOR, RIM_Z - e.LIP_H - 0.6)
-    bb = batt.val().BoundingBox()
-    print(f"battery space: {bb.xlen:.0f} x {bb.ylen:.0f} x {bb.zlen:.0f} mm")
+    # The battery lies across the box, between the board and the GPS module.
+    batt_x0 = BX + e.BOARD_L / 2 + 4
+    batt = block(batt_x0, batt_x0 + BATT_X, -BATT_Y / 2, BATT_Y / 2,
+                 FLOOR, FLOOR + BATT_Z)
 
     pairs = [("board/base", board, base), ("board/lid", board, lid),
              ("base/lid", base, lid), ("gps/base", gps, base),
              ("gps/lid", gps, lid), ("gps/board", gps, board),
              ("battery/base", batt, base), ("battery/lid", batt, lid),
-             ("battery/board", batt, board), ("panel/lid", panel, lid)]
+             ("battery/board", batt, board), ("battery/gps", batt, gps), ("panel/lid", panel, lid)]
     pairs += [(f"insertion +{dz}", board.translate((0, 0, dz)), base)
               for dz in (1, 2, 4, 8, 14)]
     for name, a, b in pairs:
@@ -179,7 +179,7 @@ def main():
     grey, blue, green = (.75, .77, .8), (.35, .6, .85), (.1, .5, .25)
     gold, navy, red = (.9, .7, .2), (.1, .12, .3), (.85, .35, .3)
     inside = [(base, grey, 1), (board, green, 1), (gps, gold, 1),
-              (batt, red, .35)]
+              (batt, red, 1)]
     mid = (XC, 0, 10)
     e.render(inside, OUT / "preview_open.png", (20, -150, 190), mid)
     e.render(inside + [(lid.translate((0, 0, 35)), blue, 1),
