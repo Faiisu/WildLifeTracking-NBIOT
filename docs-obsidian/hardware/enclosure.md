@@ -7,7 +7,7 @@ updated: 2026-12-18
 
 # 3D-Printed Enclosure
 
-Status: **Revision 1, CAD only.** It has not been printed, fitted, weighed, or
+Status: **Revision 2 (screwless, for demos), CAD only.** It has not been printed, fitted, weighed, or
 tested for water, heat, or radio performance.
 
 Scope: the SparkFun Thing Plus nRF9160 board only. The battery, antennas, and
@@ -22,10 +22,8 @@ constants at its top. Run `uv run enclosure.py` in `3dModel/` to rebuild
 
 | Part | Purpose |
 | --- | --- |
-| `fit_test.stl` | Lower part of the base. Print it first to check the holes and ports. |
-| `base.stl` | Base with two screw standoffs and two locating pins |
-| `lid.stl` | Lid with pinholes for `MODE` and reset, and two hold-down posts |
-| `usb_plug.stl` | Cover for the USB-C opening |
+| `base.stl` | Base with four standoffs and locating pins, and a snap groove in each long wall |
+| `lid.stl` | Snap-on lid with four hold-down posts and pinholes for `MODE` and reset |
 
 ## Dimension sources
 
@@ -40,7 +38,10 @@ constants at its top. Run `uv run enclosure.py` in `3dModel/` to rebuild
 
 - Print all parts in the exported orientation. PETG suits a prototype; ASA suits
   outdoor use. Do not use carbon-filled filament near the antennas.
-- Use two M2 x 5 screws for the board and four M2 x 8 screws for the lid. They
-  cut their own thread in the plastic.
+- No screws or glue are needed. Set the board on the four pins with USB-C at the
+  large end opening, route the cables, and press the lid down until it clicks.
+- To open it, pry at the notch above the antenna holes.
+- If the lid is too loose or too tight, change `SNAP_BITE` by 0.1 mm and print
+  only the lid again.
 - The openings and the lid joint have no seal. The enclosure is not waterproof.
 - Count the printed mass in the [[hardware/tracker-mass-constraint|mass budget]].

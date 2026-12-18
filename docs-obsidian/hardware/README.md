@@ -40,6 +40,7 @@ Hardware architecture, on-board ICs, power-latch behavior, deep-sleep hardware b
 - [[hardware/solar-power-prototype/README|Solar Power Prototype (BOM, Wiring & Schematic)]] *(Proposed bench prototype)*
 - [[hardware/solar-panel-shortlist|Solar Panel Shortlist & Constraints]]
 - [[hardware/tracker-mass-constraint|Tracker Mass Constraint (≤ 240 g)]]
+- [[hardware/enclosure|3D-Printed Enclosure]] *(CAD only, not printed)*
 - `power-consumption.xlsx` — Power consumption workbook
 
 ---

@@ -2,9 +2,10 @@
 # requires-python = ">=3.11,<3.13"
 # dependencies = ["cadquery==2.6.1", "trimesh", "numpy<2.3", "vtk==9.3.1"]
 # ///
-"""Parametric enclosure for the SparkFun Thing Plus nRF9160.
+"""Parametric screwless enclosure for the SparkFun Thing Plus nRF9160.
 
 Run: uv run enclosure.py   (writes output/*.stl, *.step and preview PNGs)
+Design notes: ../docs-obsidian/hardware/enclosure.md
 
 Units are mm. The origin is the board centre in plan and the underside of the
 floor in height. The USB-C end points to -Y; component side is up (+Z).
@@ -43,16 +44,17 @@ STANDOFF_H = 3.0
 TOP_GAP = 0.5
 STANDOFF_D = 5.0
 PIN_D = 2.2
-SCREW_PILOT_D = 1.6  # M2 self-tapping into plastic
-SCREW_CLEAR_D = 2.3
-EAR_D = 5.4
-EAR_Y = 22.0
-LIP_H, LIP_T, LIP_GAP = 1.5, 1.2, 0.2
+LIP_H, LIP_T, LIP_GAP = 3.0, 1.2, 0.2
+# Snap: a ridge on each long side of the lid lip clicks into a wall groove.
+# The long walls bow outwards by SNAP_BITE while the lid is pressed on.
+SNAP_L = 36.0
+SNAP_BITE = 0.45
+SNAP_GAP = 0.2
+SNAP_DROP = 1.8  # ridge centre below the rim
 USB_OPEN = (13.0, 7.0)  # clears a typical USB-C cable overmould
 JST_OPEN = (10.5, 7.0)
 ANTENNA_HOLE_D = 4.0  # passes a U.FL plug
 BUTTON_HOLE_D = 2.5
-FIT_TEST_H = 12.0
 
 DENSITY = {"PETG": 1.27, "ASA": 1.07}  # g/cm3, nominal
 
@@ -66,10 +68,9 @@ PCB_Z = FLOOR + STANDOFF_H
 PCB_TOP = PCB_Z + PCB_T
 RIM_Z = PCB_Z + BOARD_H + TOP_GAP
 USB_Z = PCB_TOP + USB_H / 2
-EAR_X = CAV_X / 2 + EAR_D / 2
-EARS = [(sx * EAR_X, sy * EAR_Y) for sx in (-1, 1) for sy in (-1, 1)]
-USB_HOLES = [(sx * HOLE_DX / 2, -HOLE_DY / 2) for sx in (-1, 1)]
-FAR_HOLES = [(sx * HOLE_DX / 2, HOLE_DY / 2) for sx in (-1, 1)]
+SNAP_Z = RIM_Z - SNAP_DROP
+HOLES = [(sx * HOLE_DX / 2, sy * HOLE_DY / 2)
+         for sx in (-1, 1) for sy in (-1, 1)]
 
 
 def rbox(x, y, z, r, yc=0.0, z0=0.0):
@@ -83,25 +84,33 @@ def cyl(points, d, h, z0):
 
 
 def outline(h, z0=0.0):
-    body = rbox(CAV_X + 2 * WALL, CAV_L + 2 * WALL, h, 3.6, CAV_YC, z0)
-    for x, y in EARS:
-        s = 1 if x > 0 else -1
-        # The web stops inside the wall, so it never enters the cavity.
-        inner = CAV_X / 2 + 0.4
-        web = (cq.Workplane("XY", origin=(s * (inner + EAR_X) / 2, y, z0))
-               .rect(EAR_X - inner, EAR_D).extrude(h))
-        body = body.union(cyl([(x, y)], EAR_D, h, z0)).union(web)
-    return body
+    return rbox(CAV_X + 2 * WALL, CAV_L + 2 * WALL, h, 3.6, CAV_YC, z0)
+
+
+def snap_ridges(tip, length):
+    """45-degree ridges whose tips reach `tip` beyond the cavity walls."""
+    root = 0.4  # overlap into the lip
+    half = tip + root
+    out = cq.Workplane("XY")
+    for s in (-1, 1):
+        x = s * CAV_X / 2
+        out = out.add(
+            cq.Workplane("XZ", origin=(0, length / 2, 0))
+            .polyline([(x - s * root, SNAP_Z - half), (x + s * tip, SNAP_Z),
+                       (x - s * root, SNAP_Z + half)])
+            .close().extrude(length))
+    return out.combine()
 
 
 def make_base():
     b = outline(RIM_Z).cut(
         rbox(CAV_X, CAV_L, RIM_Z, 2.0, CAV_YC, FLOOR))
-    b = b.union(cyl(USB_HOLES + FAR_HOLES, STANDOFF_D, STANDOFF_H + 0.2,
-                    FLOOR - 0.2))
-    b = b.union(cyl(FAR_HOLES, PIN_D, 1.6, PCB_Z - 0.2))
-    b = b.cut(cyl(USB_HOLES, SCREW_PILOT_D, 10, 0.8))
-    b = b.cut(cyl(EARS, SCREW_PILOT_D, 10, RIM_Z - 8))
+    b = b.union(cyl(HOLES, STANDOFF_D, STANDOFF_H + 0.2, FLOOR - 0.2))
+    b = b.union(cyl(HOLES, PIN_D, 1.6, PCB_Z - 0.2))
+    b = b.cut(snap_ridges(SNAP_BITE + SNAP_GAP, SNAP_L + 1))
+    # Notch for a fingernail or coin, to pry the lid off.
+    b = b.cut(cq.Workplane("XY").box(12, 2, 2.4).translate(
+        (0, CAV_Y1 + WALL, RIM_Z)))
     usb = (cq.Workplane("XY").box(USB_OPEN[0], 6, USB_OPEN[1])
            .edges("|Y").fillet(2.0)
            .translate((0, CAV_Y0 - WALL / 2, USB_Z)))
@@ -121,25 +130,17 @@ def make_lid():
     z0 = RIM_Z - LIP_H
     lip = rbox(ox, oy, LIP_H + 0.2, 1.8, CAV_YC, z0).cut(
         rbox(ox - 2 * LIP_T, oy - 2 * LIP_T, LIP_H + 0.2, 0.8, CAV_YC, z0))
-    lid = lid.union(lip)
-    # Posts hold the far end of the board down on its locating pins.
+    lid = lid.union(lip).union(snap_ridges(SNAP_BITE, SNAP_L))
+    # Posts hold the board down on its locating pins.
     post_z = PCB_TOP + 0.3
-    lid = lid.union(cyl(FAR_HOLES, 3.0, RIM_Z - post_z + 0.2, post_z))
-    lid = lid.cut(cyl(EARS, SCREW_CLEAR_D, 10, RIM_Z - 5))
+    lid = lid.union(cyl(HOLES, 3.0, RIM_Z - post_z + 0.2, post_z))
     return lid.cut(cyl([MODE_XY, RESET_XY], BUTTON_HOLE_D, 10, RIM_Z - 5))
-
-
-def make_usb_plug():
-    """Cover for the USB opening, in print position (flange down)."""
-    w, h = USB_OPEN
-    return (rbox(w + 3, h + 3, 1.2, 3.0)
-            .union(rbox(w - 0.3, h - 0.3, WALL + 0.2, 1.85, 0, 1.0)))
 
 
 def make_board():
     """Simplified board, for interference checks and previews only."""
     pcb = rbox(BOARD_W, BOARD_L, PCB_T, 2.54, 0, PCB_Z).cut(
-        cyl(USB_HOLES + FAR_HOLES, BOARD_HOLE_D, 5, PCB_Z - 1))
+        cyl(HOLES, BOARD_HOLE_D, 5, PCB_Z - 1))
 
     def part(w, l, h, x, y):
         return (cq.Workplane("XY", origin=(x, y, PCB_TOP)).rect(w, l)
@@ -202,10 +203,7 @@ def render(items, path, eye, focal):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    base, lid, plug, board = (make_base(), make_lid(), make_usb_plug(),
-                              make_board())
-    fit = base.intersect(cq.Workplane("XY").box(
-        200, 200, FIT_TEST_H, centered=(True, True, False)))
+    base, lid, board = make_base(), make_lid(), make_board()
     lid_print = lid.rotate((0, 0, 0), (0, 1, 0), 180).translate(
         (0, 0, RIM_Z + LID_T))
 
@@ -219,8 +217,12 @@ def main():
         if v > 0.01:
             raise SystemExit(f"FAIL: {name} parts collide")
 
-    for name, part in [("base", base), ("lid", lid_print),
-                       ("usb_plug", plug), ("fit_test", fit)]:
+    held = overlap(lid.translate((0, 0, 0.8)), base)
+    print(f"snap: lid lifted 0.8 mm hits the base by {held:.1f} mm3")
+    if held < 1:
+        raise SystemExit("FAIL: the snap does not hold the lid")
+
+    for name, part in [("base", base), ("lid", lid_print)]:
         stl = OUT / f"{name}.stl"
         cq.exporters.export(part, str(stl), tolerance=0.02,
                             angularTolerance=0.1)
