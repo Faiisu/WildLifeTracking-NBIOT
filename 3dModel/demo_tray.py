@@ -20,7 +20,7 @@ OUT = e.OUT / "demo_tray"
 # User-supplied sizes
 GPS_X, GPS_Y, GPS_Z = 50.0, 40.0, 20.0
 PANEL_X, PANEL_Y = 107.0, 61.0
-PANEL_T = 2.5  # assumed; previews only
+PANEL_T = 2.5  # assumed; sets the height of the panel posts
 BATT_X, BATT_Y, BATT_Z = 60.0, 40.0, 5.0
 
 FLOOR = 1.6
@@ -29,8 +29,8 @@ FIT = 0.5  # clearance on each side of the GPS module and panel
 RIB_T, RIB_H = 1.6, 8.0
 BATT_FIT = 1.0  # loose on purpose: a pouch cell can swell
 BATT_RIB_H = 4.0
-POST_H = 20.0  # level with the GPS module, so neither shades the other
-POST_LEG, LEDGE, POST_LIP = 12.0, 6.0, 3.0
+POST_H = GPS_Z - PANEL_T  # panel top level with the GPS module top
+POST_LEG, LEDGE, POST_LIP = 12.0, 6.0, PANEL_T
 
 # Board: header pins (about 8.5 mm) fit below it.
 STANDOFF_H = 9.0
@@ -149,6 +149,12 @@ def main():
                  FLOOR, FLOOR + BATT_Z)
     items = {"tray": tray, "board": board, "gps": gps, "panel": panel,
              "battery": batt}
+    gb, pb = gps.val().BoundingBox(), panel.val().BoundingBox()
+    print(f"gps top - panel top: {gb.zmax - pb.zmax:.2f} mm, "
+          f"gap in plan: {gb.ymin - pb.ymax:.2f} mm")
+    if abs(gb.zmax - pb.zmax) > 0.01 or gb.ymin <= pb.ymax:
+        raise SystemExit("FAIL: the GPS module must be beside and level "
+                         "with the panel")
     names = list(items)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -169,6 +175,8 @@ def main():
     parts = [(tray, grey, 1), (board, green, 1), (gps, gold, 1)]
     e.render([(tray, grey, 1)], OUT / "preview_tray.png", eye, mid)
     e.render(parts + [(panel, navy, 1)], OUT / "preview_demo.png", eye, mid)
+    e.render(parts + [(panel, navy, 1)], OUT / "preview_side.png",
+             (IN_X / 2 + 300, IN_Y / 2, 25), mid)
     e.render(parts + [(batt, red, 1)], OUT / "preview_no_panel.png",
              (IN_X / 2 + 1, IN_Y / 2 + 20, 260), mid)
 

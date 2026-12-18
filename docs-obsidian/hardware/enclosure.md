@@ -24,7 +24,8 @@ collide or a mesh is not watertight.
 | [`enclosure.py`](../../3dModel/enclosure.py) | `output/` | Closed box for the board only, with a snap-fit lid. The other scripts import its board data. |
 
 The GPS module sits beside the solar panel, not below it, so that the panel does
-not block the sky. In the draft closed box the board lies face down, and its
+not block the sky. In the demo tray their top faces are level if the panel is as
+thick as `PANEL_T`. In the draft closed box the board lies face down, and its
 buttons are reached through holes in the floor.
 
 ## Dimension sources
