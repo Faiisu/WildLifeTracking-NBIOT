@@ -25,19 +25,19 @@ collide or a mesh is not watertight.
 
 The GPS module sits beside the solar panel, not below it, so that the panel does
 not block the sky. In the demo tray their top faces are level if the panel is as
-thick as `PANEL_T`. In the draft closed box the board lies face down, and its
+thick as `PANEL_T`. The board and battery lie below the panel. In the draft closed box the board lies face down, and its
 buttons are reached through holes in the floor.
 
 ## Dimension sources
 
 - Plan size and mounting holes: the SparkFun dimension drawing. The holes are
   2.10 in apart and 0.10 in from each end, so the board length is 2.30 in.
-- Overall height of 0.5 in: supplied by the user. The closed board-only box reserves all
-  of it above the underside of the PCB, so header pins soldered below the board fit
-  only in the demo tray.
+- Overall height of 0.5 in: supplied by the user. The closed board-only box and
+  the demo tray reserve all of it above the underside of the PCB. Header pins
+  soldered below the board fit neither.
 - USB-C, battery connector, U.FL, and button positions: scaled from the drawing
   image. Component heights and the PCB thickness are assumptions.
-- GPS module (5 x 4 x 2 cm), battery (6 x 4 x 0.5 cm), and solar panel
+- GPS module (45 x 37 x 14 mm, measured), battery (6 x 4 x 0.5 cm), and solar panel
   (107 x 61 mm): supplied by the user. The panel thickness is not known.
 
 ## Printing and assembly
@@ -46,8 +46,9 @@ buttons are reached through holes in the floor.
   outdoor use. Do not use carbon-filled filament near the antennas.
 - No screws or glue are needed.
 - Demo tray: slide the USB-C end of the board under the two fixed hooks, then press
-  the other end down until the clip holds it. Set the GPS module in its frame, the
-  battery in the low frame between the corner posts, and the panel on the posts.
+  the other end down until the spring arm holds it. Lay the battery flat beside it,
+  connect and route all cables, press `MODE`, then set the panel on the corner posts
+  and the GPS module on its seat.
 - Closed boxes: set the board on its pins, route the cables, and press the lid down
   until it clicks. Pry at the notch in the end wall to open it. If the fit is wrong,
   change `SNAP_BITE` by 0.1 mm and print only the lid again.

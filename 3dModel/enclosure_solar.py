@@ -21,7 +21,7 @@ from enclosure import cyl, overlap, rbox
 OUT = e.OUT / "solar"
 
 # User-supplied sizes
-GPS_X, GPS_Y, GPS_Z = 40.0, 50.0, 20.0
+GPS_X, GPS_Y, GPS_Z = 37.0, 45.0, 14.0
 PANEL_X, PANEL_Y = 107.0, 61.0
 PANEL_T = 2.5  # assumed; previews only
 BATT_X, BATT_Y, BATT_Z = 40.0, 60.0, 5.0
@@ -35,7 +35,7 @@ PANEL_X0 = 0.5
 GPS_X0 = PANEL_X0 + PANEL_X + 2.0 + GPS_GAP
 CAV_L = GPS_X0 + GPS_X + GPS_GAP + LIP
 CAV_W = PANEL_Y + 1.0
-CAV_H = GPS_Z + 0.6
+CAV_H = max(GPS_Z + 0.6, e.BOARD_H + e.LIP_H + 0.5)
 RIM_Z = FLOOR + CAV_H
 XC = CAV_L / 2
 
@@ -112,7 +112,7 @@ def make_base():
         (CAV_L + WALL, 0, RIM_Z)))
     usb = (cq.Workplane("XY").box(6, *e.USB_OPEN).edges("|X").fillet(2.0)
            .translate((-WALL / 2, BY, FACE_Z - e.USB_H / 2)))
-    lte = (cq.Workplane("YZ", origin=(-3, 0, 0)).center(-20, FLOOR + 12)
+    lte = (cq.Workplane("YZ", origin=(-3, 0, 0)).center(-20, FLOOR + 9)
            .circle(e.ANTENNA_HOLE_D / 2).extrude(6))
     return b.cut(usb).cut(lte)
 
