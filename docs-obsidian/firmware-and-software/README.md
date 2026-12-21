@@ -2,7 +2,7 @@
 title: Firmware and Software Catalog
 tags: [firmware, software, index, myprojects, nrf9160]
 category: firmware-and-software
-updated: 2026-12-04
+updated: 2026-12-21
 ---
 
 # Firmware and Software (`myprojects/`)
@@ -16,6 +16,7 @@ All apps build with `--sysbuild` for `sparkfun_thing_plus/nrf9160/ns`; every app
 | Application | Note | Positioning | Sleep / Wake Policy | Backlog |
 | :--- | :--- | :--- | :--- | :---: |
 | `gps_mqtt_tracker` | [[firmware-and-software/gps-mqtt-tracker\|GPS MQTT Tracker]] | GNSS (GPS-first) | PSM + fallback `DEACTIVATE_LTE` | RAM (40) |
+| `gps_accel_tracker` | [[firmware-and-software/gps-accel-tracker\|GPS Accelerometer MQTT Tracker]] | GNSS while moving, LTE cells while still | LIS2DH12 motion classifier (`tracker_sleep_idle.c` / `tracker_sleep_sysoff.c`) | RAM / NVS (40, ADR 0005) |
 | `gps_mqtt_stateControl` | [[firmware-and-software/gps-mqtt-state-control\|GPS MQTT State Control]] | GNSS | Manual `MODE` 8-state stepping | Single |
 | `lte_mqtt_tracker` | [[firmware-and-software/lte-mqtt-tracker\|LTE Cell MQTT Tracker]] | LTE Cell-ID | Periodic `k_sleep` + PSM | RAM (40) |
 | `lte_vs_gnss_compare` | [[firmware-and-software/lte-vs-gnss-compare\|LTE vs GNSS Compare]] | Stage 1 LTE + Stage 2 GNSS | Instant `MODE` abort → Sleep → `MODE` next stage | Single |

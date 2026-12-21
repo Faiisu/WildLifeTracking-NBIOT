@@ -2,12 +2,12 @@
 title: Accelerometer Awake Test Firmware
 tags: [firmware, accelerometer, lis2dh12, wake-policy, test-firmware, nrf9160]
 category: firmware
-app_path: myprojects/accel_awake_test
+app_path: myprojects/experiments/accel_awake_test
 status: active
-updated: 2026-12-04
+updated: 2026-12-21
 ---
 
-# Accelerometer Awake Test (`myprojects/accel_awake_test/`)
+# Accelerometer Awake Test (`myprojects/experiments/accel_awake_test/`)
 
 Awake-only test firmware for the on-board **LIS2DH12** accelerometer. It records XYZ data, checks the any-motion interrupt, and runs a dry run of the accelerometer half of the wake policy in [[adr/0007-activity-driven-wake-policy|ADR 0007]]. It has **no modem, LTE, or MQTT code**, publishes nothing, and logs over **SEGGER RTT only** (no UART).
 
@@ -23,7 +23,7 @@ The `MODE` button (`sw0`) cycles the modes at run time. `CONFIG_ACCEL_TEST_DEFAU
 | `INT_TEST` | 1 | Arms the any-motion interrupt on INT1 and logs each event. |
 | `POLICY` | 2 | Dry run: classifies windows of `\|a\|` as still or active and logs the wake, sleep, and immobile decisions it would take. Drives no radio. |
 
-Output format, LED patterns, and how to record and extract the CSV are in the app's [README](../../myprojects/accel_awake_test/README.md).
+Output format, LED patterns, and how to record and extract the CSV are in the app's [README](../../myprojects/experiments/accel_awake_test/README.md).
 
 ## Sensor and Pin Configuration
 
@@ -62,11 +62,11 @@ The only board target in `sample.yaml` is `sparkfun_thing_plus/nrf9160/ns`.
 ```bash
 # Development build (RTT logging)
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/accel_awake_test --sysbuild
+  myprojects/experiments/accel_awake_test --sysbuild
 
 # Power-measurement build (no RTT, no LED, boots into INT_TEST)
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/accel_awake_test --sysbuild -- -DEXTRA_CONF_FILE=release.conf
+  myprojects/experiments/accel_awake_test --sysbuild -- -DEXTRA_CONF_FILE=release.conf
 ```
 
 ## Related Notes

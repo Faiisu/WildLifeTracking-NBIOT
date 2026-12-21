@@ -41,7 +41,7 @@ Provisional, to be fixed with the researchers before collecting evidence:
 Planned. Record hardware, firmware commit and dirty changes, NCS version, the
 effective `prj.conf` and overlays, range, ODR, and thresholds for every run.
 
-1. Build `myprojects/accel_awake_test` (no LTE, no MQTT) and flash it.
+1. Build `myprojects/experiments/accel_awake_test` (no LTE, no MQTT) and flash it.
 2. **Interrupt check:** in `INT_TEST` mode, confirm events on tap and shake and
    no events when still. Repeat at several threshold values.
 3. **Recording:** in `STREAM` mode, log `t_ms, x, y, z, |a|` (mg) over a J-Link RTT

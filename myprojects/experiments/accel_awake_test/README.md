@@ -2,13 +2,13 @@
 
 Awake-only test firmware for the on-board LIS2DH12 accelerometer. It has no
 modem, LTE, or MQTT code. It exists to validate the wake policy proposed in
-[ADR 0007](../../docs-obsidian/adr/0007-activity-driven-wake-policy.md) with the
-plan in [Experiment 0007](../../docs-obsidian/experiments/0007-accel-wake-policy/README.md).
+[ADR 0007](../../../docs-obsidian/adr/0007-activity-driven-wake-policy.md) with the
+plan in [Experiment 0007](../../../docs-obsidian/experiments/0007-accel-wake-policy/README.md).
 
 **Status:** builds for `sparkfun_thing_plus/nrf9160/ns` on NCS v3.3.0.
 Run on hardware by the user (reported 2026-12-04): power measured, state
 classification works on the bench
-([Experiment 0007, run 001](../../docs-obsidian/experiments/0007-accel-wake-policy/runs/run-001.md)).
+([Experiment 0007, run 001](../../../docs-obsidian/experiments/0007-accel-wake-policy/runs/run-001.md)).
 All thresholds are planned defaults, not tuned values.
 
 ## Modes
@@ -28,7 +28,7 @@ the selected mode.
 ## Build
 
 ```sh
-west build -p always -b sparkfun_thing_plus/nrf9160/ns myprojects/accel_awake_test --sysbuild
+west build -p always -b sparkfun_thing_plus/nrf9160/ns myprojects/experiments/accel_awake_test --sysbuild
 ```
 
 The workspace uses the NCS v3.3.0 toolchain bundle described in

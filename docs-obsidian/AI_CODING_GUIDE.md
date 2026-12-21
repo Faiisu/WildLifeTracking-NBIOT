@@ -30,9 +30,9 @@ third-party dependency directory in this repository.
 | `v3.3.3_practices/l6_GNSS/` | GNSS PVT fixes and LTE/GNSS coexistence | `l6_e2_sol` |
 | `v3.3.3_practices/l7/` | PSM/eDRX with secure CoAP | `l7_e1_sol` |
 | `v3.3.3_practices/l8_asset_tracking/l8_sol/` | Integrated GNSS-to-CoAP tracker | Capstone reference |
-| `myprojects/gps_mqtt_tracker/` | Integrated GNSS-to-MQTT/TLS tracker | Primary application |
-| `myprojects/gps_mqtt_stateControl/` | 8-state MODE-button power-test harness | Power characterization firmware |
-| `myprojects/mqtt_connection_test/` | Standalone LTE + TLS + MQTT test | Credential/broker verification |
+| `myprojects/experiments/gps_mqtt_tracker/` | Integrated GNSS-to-MQTT/TLS tracker | Experiment |
+| `myprojects/experiments/gps_mqtt_stateControl/` | 8-state MODE-button power-test harness | Power characterization firmware |
+| `myprojects/experiments/mqtt_connection_test/` | Standalone LTE + TLS + MQTT test | Credential/broker verification |
 | `myprojects/` (other apps) | LTE tracker, sleep-mode, LTE vs GNSS, and accelerometer test firmware | [Firmware catalog](firmware-and-software/README.md) |
 | `docs-obsidian/adr/` | Architectural decisions and constraints | Read before changing protocols |
 
@@ -216,7 +216,7 @@ the minimal UDP reference. Lessons 5, 7, and 8 demonstrate DTLS.
   `mqtt_helper_subscribe`, `mqtt_helper_publish`, and
   `mqtt_helper_msg_id_get`.
 - Primary examples: `v3.3.3_practices/l4_MQTT/l4_e1_sol/src/main.c` and
-  `myprojects/gps_mqtt_tracker/src/tracker_mqtt.c`.
+  `myprojects/experiments/gps_mqtt_tracker/src/tracker_mqtt.c`.
 
 Correct lifecycle:
 
@@ -362,7 +362,7 @@ qualified targets.
 ```bash
 # Build one application for CircuitDojo Feather using sysbuild
 west build -p always -b circuitdojo_feather/nrf9160/ns \
-  myprojects/gps_mqtt_tracker --sysbuild
+  myprojects/experiments/gps_mqtt_tracker --sysbuild
 
 # Flash the most recent build
 west flash
@@ -456,4 +456,4 @@ After editing:
 - `docs-obsidian/lessons/l2.md` through `docs-obsidian/lessons/l8.md` — lesson explanations
 - `docs-obsidian/api-contract/mqtt-payload-schema.md` — unified MQTT JSON payload schema
 - `docs-obsidian/adr/` — protocol, security, GNSS, and network-mode decisions
-- `docs-obsidian/firmware-and-software/gps-mqtt-tracker.md` — primary application usage
+- `docs-obsidian/firmware-and-software/gps-mqtt-tracker.md` — GPS MQTT tracker usage

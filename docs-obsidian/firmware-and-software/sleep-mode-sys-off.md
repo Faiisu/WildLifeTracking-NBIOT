@@ -2,12 +2,12 @@
 title: Sleep Mode 2 — nRF9160 System OFF
 tags: [firmware, sleep-mode, system-off, lte, mqtt, power-testing]
 category: firmware
-app_path: myprojects/sleep_mode_sys_off
+app_path: myprojects/experiments/sleep_mode_sys_off
 status: hardware-tested
-updated: 2026-12-04
+updated: 2026-12-21
 ---
 
-# Sleep Mode 2: nRF9160 System OFF (`myprojects/sleep_mode_sys_off/`)
+# Sleep Mode 2: nRF9160 System OFF (`myprojects/experiments/sleep_mode_sys_off/`)
 
 System 2 deep-sleep firmware entering **nRF9160 System OFF** via `sys_poweroff()` (`CONFIG_POWEROFF=y`). It has two flows, selected by `CONFIG_SLEEP_APP_CYCLE_TEST`:
 
@@ -54,11 +54,11 @@ stateDiagram-v2
 
 ```bash
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/sleep_mode_sys_off --sysbuild
+  myprojects/experiments/sleep_mode_sys_off --sysbuild
 
 # Release / microamp measurement build
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/sleep_mode_sys_off --sysbuild -- -DEXTRA_CONF_FILE=release.conf
+  myprojects/experiments/sleep_mode_sys_off --sysbuild -- -DEXTRA_CONF_FILE=release.conf
 ```
 
 ## Related Notes

@@ -14,10 +14,10 @@
 
 | Alternative | Firmware | Behavior |
 | :--- | :--- | :--- |
-| **Stage 1: LTE Cell-ID** | `myprojects/sleep_mode_psm` / `myprojects/lte_vs_gnss_compare` | Open LTE → connect (≤ 30 s) → `lte_lc_neighbor_cell_measurement()` → MQTT/TLS publish → `DEACTIVATE_LTE` → Sleep |
-| **Stage 2: GNSS (GPS-first)** | `myprojects/gps_mqtt_tracker` / `myprojects/lte_vs_gnss_compare` | LTE off → Open GNSS → PVT fix (≤ 300 s) → off GNSS → connect LTE → MQTT/TLS publish → `DEACTIVATE_LTE` → Sleep |
-| **Sleep Mode 1 (System ON Idle + PSM/Fallback)** | `myprojects/sleep_mode_psm` | Requests PSM; falls back to `DEACTIVATE_LTE` + System ON Idle when carrier refuses PSM (`active_time = -1 s`). Wakes on 30 s timer or `MODE` button. |
-| **Sleep Mode 2 (nRF9160 System OFF)** | `myprojects/sleep_mode_sys_off` | LTE flow (`CONFIG_SLEEP_APP_CYCLE_TEST=n`, the only flow before 2026-12-04, used in run 001): `lte_lc_power_off()` + `nrf_modem_lib_shutdown()` + `sys_poweroff()`, wakes on `MODE` (`sw0`, `P0.12`). Default since 2026-12-04: a timed awake / System OFF cycle with the modem never started ([[firmware-and-software/sleep-mode-sys-off\|note]]). |
+| **Stage 1: LTE Cell-ID** | `myprojects/experiments/sleep_mode_psm` / `myprojects/lte_vs_gnss_compare` | Open LTE → connect (≤ 30 s) → `lte_lc_neighbor_cell_measurement()` → MQTT/TLS publish → `DEACTIVATE_LTE` → Sleep |
+| **Stage 2: GNSS (GPS-first)** | `myprojects/experiments/gps_mqtt_tracker` / `myprojects/lte_vs_gnss_compare` | LTE off → Open GNSS → PVT fix (≤ 300 s) → off GNSS → connect LTE → MQTT/TLS publish → `DEACTIVATE_LTE` → Sleep |
+| **Sleep Mode 1 (System ON Idle + PSM/Fallback)** | `myprojects/experiments/sleep_mode_psm` | Requests PSM; falls back to `DEACTIVATE_LTE` + System ON Idle when carrier refuses PSM (`active_time = -1 s`). Wakes on 30 s timer or `MODE` button. |
+| **Sleep Mode 2 (nRF9160 System OFF)** | `myprojects/experiments/sleep_mode_sys_off` | LTE flow (`CONFIG_SLEEP_APP_CYCLE_TEST=n`, the only flow before 2026-12-04, used in run 001): `lte_lc_power_off()` + `nrf_modem_lib_shutdown()` + `sys_poweroff()`, wakes on `MODE` (`sw0`, `P0.12`). Default since 2026-12-04: a timed awake / System OFF cycle with the modem never started ([[firmware-and-software/sleep-mode-sys-off\|note]]). |
 
 ## Observed Hardware / Network Behavior (from J-Link RTT Logs)
 

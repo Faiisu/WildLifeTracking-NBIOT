@@ -32,7 +32,7 @@ Kconfig ownership, build commands, and hardware-only verification boundaries.
 Do not assume cJSON exists; the firmware builds JSON with `snprintf`. The main
 trackers (`gps_mqtt_tracker`, `gps_mqtt_stateControl`, `lte_mqtt_tracker`) do
 not use the LIS2DH12. Its any-motion interrupt is used only in test firmware such
-as `myprojects/accel_awake_test` and in the prototype `myprojects/lte_still_tracker`.
+as `myprojects/experiments/accel_awake_test` and in the prototype `myprojects/experiments/lte_still_tracker`.
 
 ## Language
 
@@ -71,7 +71,7 @@ restate, or summarize it in a way that could drift. Owners by kind:
 - Hardware specs, wiring, power design, and mass budget: one note per subject
   in `docs-obsidian/hardware/`.
 - Each firmware or host application: one note in `docs-obsidian/firmware-and-software/`.
-  A README inside `myprojects/<app>/` covers only build, run, and test, and links
+  A README inside `myprojects/<app>/` or `myprojects/experiments/<app>/` covers only build, run, and test, and links
   to that note.
 - Dependencies, initialization order, Kconfig ownership, and build rules:
   [`docs-obsidian/AI_CODING_GUIDE.md`](docs-obsidian/AI_CODING_GUIDE.md).

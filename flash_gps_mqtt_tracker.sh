@@ -2,7 +2,7 @@
 set -euo pipefail
 
 WORKSPACE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-APP_DIR="$WORKSPACE_DIR/myprojects/gps_mqtt_tracker"
+APP_DIR="$WORKSPACE_DIR/myprojects/experiments/gps_mqtt_tracker"
 BOARD="${BOARD:-sparkfun_thing_plus/nrf9160/ns}"
 BUILD_DIR="${BUILD_DIR:-$APP_DIR/build-flash-sparkfun}"
 NCS_ROOT="${NCS_ROOT:-/Volumes/Mac_storage/opt/nordic/ncs/v3.3.0}"

@@ -6,7 +6,7 @@
 
 ## Overview
 
-This repository contains the tracker firmware, a manual state-control power-testing harness, companion host monitoring tools, and Nordic Cellular IoT course exercises. The primary application ([`myprojects/gps_mqtt_tracker`](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md)) acquires GNSS fixes (`latitude`, `longitude`, `altitude`, `accuracy`, UTC `time`), buffers fixes in RAM across outages using **Adaptive Stride Sampling** ([ADR 0005](docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md)), and publishes JSON payloads over **LTE-M / NB-IoT** to an **MQTT broker over TLS** (port `8883`, QoS 1).
+This repository contains the tracker firmware, a manual state-control power-testing harness, companion host monitoring tools, and Nordic Cellular IoT course exercises. No application is primary yet: apps directly under `myprojects/` are demo (alpha) firmware, and apps under `myprojects/experiments/` are experiments. One experiment ([`myprojects/experiments/gps_mqtt_tracker`](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md)) acquires GNSS fixes (`latitude`, `longitude`, `altitude`, `accuracy`, UTC `time`), buffers fixes in RAM across outages using **Adaptive Stride Sampling** ([ADR 0005](docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md)), and publishes JSON payloads over **LTE-M / NB-IoT** to an **MQTT broker over TLS** (port `8883`, QoS 1).
 
 To reduce power consumption and avoid LTE/GNSS radio contention on shared-antenna hardware, the firmware uses a **GPS-first** sequence: GNSS acquires a fix while LTE is deactivated, then LTE activates to connect and drain the backlog over MQTT before entering **PSM** (or falling back to `LTE_LC_FUNC_MODE_DEACTIVATE_LTE` if PSM is unavailable or times out).
 
@@ -114,15 +114,17 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
 ├── samples/                          # Standalone hardware samples (LIS2DH, sleep, flash, etc.)
 │
 └── myprojects/                       # Firmware and host apps; catalog: docs-obsidian/firmware-and-software/README.md
-    ├── gps_mqtt_tracker/             # Primary periodic GNSS -> backlog -> MQTT/TLS tracker
-    ├── gps_mqtt_stateControl/        # 8-state MODE-button power-testing harness
+    ├── gps_accel_tracker/            # GNSS while moving, LTE while still (ADR 0010; Idle & System OFF)
     ├── lte_mqtt_tracker/             # LTE cell-ID tracker
     ├── lte_vs_gnss_compare/          # Two-stage LTE vs GNSS power comparison
-    ├── sleep_mode_psm/               # Sleep test: System ON idle + PSM
-    ├── sleep_mode_sys_off/           # Sleep test: System OFF
-    ├── accel_awake_test/             # LIS2DH12 stream, interrupt, and wake-policy dry run
-    ├── lte_still_tracker/            # Prototype: LTE-primary, accelerometer-driven tracker (ADR 0008)
-    ├── mqtt_connection_test/         # Standalone LTE + TLS + MQTT connectivity test
+    ├── experiments/                  # Experiments; apps outside this folder are demo (alpha) firmware
+    │   ├── gps_mqtt_tracker/             # Periodic GNSS -> backlog -> MQTT/TLS tracker
+    │   ├── gps_mqtt_stateControl/        # 8-state MODE-button power-testing harness
+    │   ├── sleep_mode_psm/               # Sleep test: System ON idle + PSM
+    │   ├── sleep_mode_sys_off/           # Sleep test: System OFF
+    │   ├── accel_awake_test/             # LIS2DH12 stream, interrupt, and wake-policy dry run
+    │   ├── lte_still_tracker/            # Prototype: LTE-primary, accelerometer-driven tracker (ADR 0008)
+    │   └── mqtt_connection_test/         # Standalone LTE + TLS + MQTT connectivity test
     └── monitor-application/
         ├── gps_monitoring/           # Live MQTT map dashboard (Node.js + SQLite + Leaflet)
         └── ESP32-power-monitor/      # INA239 dual-channel power monitor (SQLite + web UI)
@@ -134,11 +136,11 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
 
 | What you need | Go to |
 | :--- | :--- |
-| **Run the primary GPS tracker** | [GPS MQTT Tracker note](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md) |
+| **Run the GPS MQTT tracker (experiment)** | [GPS MQTT Tracker note](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md) |
 | **Understand tracker architecture** | [Architecture & state machine](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md#architecture--state-machine) |
 | **Browse tracker functions** | [Key modules](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md#key-modules-src) |
 | **Cold-start & external power troubleshooting** | [Power source startup troubleshooting](docs-obsidian/hardware/power-source-startup-troubleshooting.md) |
-| **Configure tracker Kconfig options** | [`Kconfig`](myprojects/gps_mqtt_tracker/Kconfig) |
+| **Configure tracker Kconfig options** | [`Kconfig`](myprojects/experiments/gps_mqtt_tracker/Kconfig) |
 | **Run the 8-state power test harness** | [GPS MQTT State Control note](docs-obsidian/firmware-and-software/gps-mqtt-state-control.md) & [Experiment 0004](docs-obsidian/experiments/0004-state-control-power/README.md) |
 | **Verify MQTT/TLS credentials isolated** | [MQTT Connection Test note](docs-obsidian/firmware-and-software/mqtt-connection-test.md) |
 | **View GPS fixes on a live map** | [GPS Monitoring note](docs-obsidian/firmware-and-software/gps-monitoring.md) |

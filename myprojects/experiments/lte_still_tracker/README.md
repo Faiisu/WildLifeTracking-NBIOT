@@ -2,8 +2,8 @@
 
 Prototype LTE-primary tracker driven by the LIS2DH12 any-motion interrupt. What it
 does and why: the
-[firmware note](../../docs-obsidian/firmware-and-software/lte-still-tracker.md) and
-[ADR 0008](../../docs-obsidian/adr/0008-lte-primary-activity-tracking.md).
+[firmware note](../../../docs-obsidian/firmware-and-software/lte-still-tracker.md) and
+[ADR 0008](../../../docs-obsidian/adr/0008-lte-primary-activity-tracking.md).
 
 **Status:** builds for `sparkfun_thing_plus/nrf9160/ns` on NCS v3.3.0. Not run on
 hardware.
@@ -21,14 +21,14 @@ Both files are git-ignored and must never be committed:
 Use the NCS v3.3.0 toolchain bundle described in `flash_gps_mqtt_tracker.sh`.
 
 ```sh
-west build -p always -b sparkfun_thing_plus/nrf9160/ns myprojects/lte_still_tracker --sysbuild
+west build -p always -b sparkfun_thing_plus/nrf9160/ns myprojects/experiments/lte_still_tracker --sysbuild
 west flash
 ```
 
 Power-measurement build (no logging, no RTT, LED off):
 
 ```sh
-west build -p always -b sparkfun_thing_plus/nrf9160/ns myprojects/lte_still_tracker --sysbuild -- -DEXTRA_CONF_FILE=release.conf
+west build -p always -b sparkfun_thing_plus/nrf9160/ns myprojects/experiments/lte_still_tracker --sysbuild -- -DEXTRA_CONF_FILE=release.conf
 ```
 
 ## Test

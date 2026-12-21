@@ -130,12 +130,12 @@ The schema and `gps_monitoring` accept this form, but no firmware publishes it t
 ## Implementations
 
 - **Firmware publishers** (no app publishes `"hybrid"` today):
-  - [`myprojects/gps_mqtt_tracker/src/tracker_mqtt.c`](../../myprojects/gps_mqtt_tracker/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`)
-  - [`myprojects/gps_mqtt_stateControl/src/tracker_mqtt.c`](../../myprojects/gps_mqtt_stateControl/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`; with no fix, `source: "gnss"` and both `gnss` and `lte` `null`)
+  - [`myprojects/experiments/gps_mqtt_tracker/src/tracker_mqtt.c`](../../myprojects/experiments/gps_mqtt_tracker/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`)
+  - [`myprojects/experiments/gps_mqtt_stateControl/src/tracker_mqtt.c`](../../myprojects/experiments/gps_mqtt_stateControl/src/tracker_mqtt.c) (`source: "gnss"`, `lte: null`; with no fix, `source: "gnss"` and both `gnss` and `lte` `null`)
   - [`myprojects/lte_mqtt_tracker/src/tracker_mqtt.c`](../../myprojects/lte_mqtt_tracker/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
-  - [`myprojects/sleep_mode_psm/src/tracker_mqtt.c`](../../myprojects/sleep_mode_psm/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
-  - [`myprojects/sleep_mode_sys_off/src/tracker_mqtt.c`](../../myprojects/sleep_mode_sys_off/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
-  - [`myprojects/lte_still_tracker/src/tracker_mqtt.c`](../../myprojects/lte_still_tracker/src/tracker_mqtt.c) (`source: "lte"` for cell reports, `"gnss"` for the site refine and no-coverage fallback fixes; one of the two per call)
+  - [`myprojects/experiments/sleep_mode_psm/src/tracker_mqtt.c`](../../myprojects/experiments/sleep_mode_psm/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
+  - [`myprojects/experiments/sleep_mode_sys_off/src/tracker_mqtt.c`](../../myprojects/experiments/sleep_mode_sys_off/src/tracker_mqtt.c) (`source: "lte"`, `gnss: null`)
+  - [`myprojects/experiments/lte_still_tracker/src/tracker_mqtt.c`](../../myprojects/experiments/lte_still_tracker/src/tracker_mqtt.c) (`source: "lte"` for cell reports, `"gnss"` for the site refine and no-coverage fallback fixes; one of the two per call)
   - [`myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c`](../../myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c) (`source: "lte"` from stage 1, `"gnss"` from stage 2; the formatter can emit `"hybrid"`, but `main.c` passes only one of `gnss` and `lte` per call)
   - [`myprojects/gps_accel_tracker/src/tracker_mqtt.c`](../../myprojects/gps_accel_tracker/src/tracker_mqtt.c) (`source: "gnss"` for stored fixes, `"lte"` for cell reports while still; one of the two per message)
 - **Software (MQTT subscriber & map UI):**

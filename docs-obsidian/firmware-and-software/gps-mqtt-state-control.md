@@ -2,12 +2,12 @@
 title: GPS MQTT State Control Firmware
 tags: [firmware, power-testing, state-machine, gnss, lte, mqtt]
 category: firmware
-app_path: myprojects/gps_mqtt_stateControl
+app_path: myprojects/experiments/gps_mqtt_stateControl
 status: active
-updated: 2026-12-04
+updated: 2026-12-21
 ---
 
-# GPS MQTT State Control (`myprojects/gps_mqtt_stateControl/`)
+# GPS MQTT State Control (`myprojects/experiments/gps_mqtt_stateControl/`)
 
 8-state `MODE`-button power-characterization harness for isolating per-state current and energy on `sparkfun_thing_plus/nrf9160/ns`.
 
@@ -37,12 +37,12 @@ stateDiagram-v2
 ```bash
 # Build firmware
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/gps_mqtt_stateControl --sysbuild
+  myprojects/experiments/gps_mqtt_stateControl --sysbuild
 
 # Run host-stub verification tests
-python3 myprojects/gps_mqtt_stateControl/tests/test_state_control.py
-python3 myprojects/gps_mqtt_stateControl/tests/test_gnss_session.py
-python3 myprojects/gps_mqtt_stateControl/tests/test_tracker_ui.py
+python3 myprojects/experiments/gps_mqtt_stateControl/tests/test_state_control.py
+python3 myprojects/experiments/gps_mqtt_stateControl/tests/test_gnss_session.py
+python3 myprojects/experiments/gps_mqtt_stateControl/tests/test_tracker_ui.py
 ```
 
 ## Related Notes

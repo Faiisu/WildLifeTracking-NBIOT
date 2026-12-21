@@ -2,14 +2,14 @@
 title: GPS MQTT Tracker Firmware
 tags: [firmware, gnss, lte, mqtt, backlog, nrf9160]
 category: firmware
-app_path: myprojects/gps_mqtt_tracker
+app_path: myprojects/experiments/gps_mqtt_tracker
 status: active
-updated: 2026-12-04
+updated: 2026-12-21
 ---
 
-# GPS MQTT Tracker (`myprojects/gps_mqtt_tracker/`)
+# GPS MQTT Tracker (`myprojects/experiments/gps_mqtt_tracker/`)
 
-Primary GNSS-to-MQTT/TLS asset tracker running on `sparkfun_thing_plus/nrf9160/ns` and `circuitdojo_feather/nrf9160/ns` (NCS v3.3.0).
+Experimental GNSS-to-MQTT/TLS asset tracker running on `sparkfun_thing_plus/nrf9160/ns` and `circuitdojo_feather/nrf9160/ns` (NCS v3.3.0).
 
 ## Architecture & State Machine
 
@@ -46,12 +46,12 @@ Publishes the unified schema (`source: "gnss"`, `lte: null`). See [[api-contract
 ## Build & Local Setup
 
 ```bash
-cp myprojects/gps_mqtt_tracker/config/mqtt-credentials.conf.example \
-   myprojects/gps_mqtt_tracker/config/mqtt-credentials.conf
-# Place broker root CA at myprojects/gps_mqtt_tracker/credentials/ca-cert.pem
+cp myprojects/experiments/gps_mqtt_tracker/config/mqtt-credentials.conf.example \
+   myprojects/experiments/gps_mqtt_tracker/config/mqtt-credentials.conf
+# Place broker root CA at myprojects/experiments/gps_mqtt_tracker/credentials/ca-cert.pem
 
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/gps_mqtt_tracker --sysbuild
+  myprojects/experiments/gps_mqtt_tracker --sysbuild
 ```
 
 ## Related Notes

@@ -2,12 +2,12 @@
 title: Sleep Mode 1 — System ON Idle + Modem PSM
 tags: [firmware, sleep-mode, psm, lte, mqtt, power-testing]
 category: firmware
-app_path: myprojects/sleep_mode_psm
+app_path: myprojects/experiments/sleep_mode_psm
 status: hardware-tested
-updated: 2026-11-25
+updated: 2026-12-21
 ---
 
-# Sleep Mode 1: System ON Idle + Modem PSM (`myprojects/sleep_mode_psm/`)
+# Sleep Mode 1: System ON Idle + Modem PSM (`myprojects/experiments/sleep_mode_psm/`)
 
 System 1 low-power firmware combining **Zephyr System ON Idle** with **LTE Modem PSM** (and automatic `LTE_LC_FUNC_MODE_DEACTIVATE_LTE` fallback when the carrier refuses PSM).
 
@@ -39,11 +39,11 @@ Recorded in [[experiments/0006-lte-vs-gnss-and-sleep-power/README|Experiment 000
 
 ```bash
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/sleep_mode_psm --sysbuild
+  myprojects/experiments/sleep_mode_psm --sysbuild
 
 # Release / microamp measurement build
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
-  myprojects/sleep_mode_psm --sysbuild -- -DEXTRA_CONF_FILE=release.conf
+  myprojects/experiments/sleep_mode_psm --sysbuild -- -DEXTRA_CONF_FILE=release.conf
 ```
 
 ## Related Notes

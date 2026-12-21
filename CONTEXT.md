@@ -2,7 +2,7 @@
 
 This document defines the key domain concepts used across the nRF9160 GPS/MQTT tracker codebase and distinguishes implemented capabilities from planned/proposed features.
 
-## Implemented Concepts (`myprojects/gps_mqtt_tracker/`)
+## Implemented Concepts (`myprojects/experiments/gps_mqtt_tracker/`)
 
 ### 1. Tracker
 The primary Zephyr firmware application running on the nRF9160 application core (`src/main.c`). It runs a six-state loop (`WAIT_FOR_GNSS` -> `CONNECT_LTE` -> `CONNECT_MQTT` -> `PUBLISH_BACKLOG` -> `DISCONNECT_MQTT` -> `ENTER_LOW_POWER`) coordinating GNSS, cellular connectivity, backlog retention, and MQTT publishing.
@@ -33,7 +33,7 @@ Although the SparkFun Thing Plus nRF9160 and Circuit Dojo Feather board devicetr
 Explicitly disabled in `config/modem.conf` (`CONFIG_LTE_LC_EDRX_MODULE=n`) in both `gps_mqtt_tracker` and `gps_mqtt_stateControl`.
 
 ### 9. Activity-Driven Wake Policy (proposed; prototype firmware only)
-A proposed schedule in which accelerometer-derived activity decides when the tracker reports a position, instead of a fixed `CONFIG_TRACKER_PERIODIC_INTERVAL`. [ADR 0007](docs-obsidian/adr/0007-activity-driven-wake-policy.md) set the goals; [ADR 0008](docs-obsidian/adr/0008-lte-primary-activity-tracking.md) makes LTE cell reports the primary position source and GNSS a site refine and fallback. `myprojects/lte_still_tracker` implements ADR 0008 without `IMMOBILE` and has not run on hardware. [ADR 0009](docs-obsidian/adr/0009-energy-aware-duty-schedule.md) (proposed) replaces the activity-driven report timing with a fixed 10 min LTE period and limits GNSS to coverage loss of 3 hours or more. See also [Experiment 0007](docs-obsidian/experiments/0007-accel-wake-policy/README.md).
+A proposed schedule in which accelerometer-derived activity decides when the tracker reports a position, instead of a fixed `CONFIG_TRACKER_PERIODIC_INTERVAL`. [ADR 0007](docs-obsidian/adr/0007-activity-driven-wake-policy.md) set the goals; [ADR 0008](docs-obsidian/adr/0008-lte-primary-activity-tracking.md) makes LTE cell reports the primary position source and GNSS a site refine and fallback. `myprojects/experiments/lte_still_tracker` implements ADR 0008 without `IMMOBILE` and has not run on hardware. [ADR 0009](docs-obsidian/adr/0009-energy-aware-duty-schedule.md) (proposed) replaces the activity-driven report timing with a fixed 10 min LTE period and limits GNSS to coverage loss of 3 hours or more. See also [Experiment 0007](docs-obsidian/experiments/0007-accel-wake-policy/README.md).
 
 - **Activity state:** one of `ROOST`, `TRANSIT`, `LANDED`, `SITE`, `IMMOBILE` (names of ADR 0008).
 - **Candidate carcass site:** a daytime ground position where a tracked bird stayed within radius R for time T after flight. R and T are not set. Confirmation and multi-bird clustering are server responsibilities.

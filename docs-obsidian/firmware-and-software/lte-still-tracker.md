@@ -2,12 +2,12 @@
 title: LTE Still Tracker Firmware
 tags: [firmware, lte, gnss, accelerometer, lis2dh12, wake-policy, prototype, nrf9160]
 category: firmware
-app_path: myprojects/lte_still_tracker
+app_path: myprojects/experiments/lte_still_tracker
 status: prototype
-updated: 2026-12-04
+updated: 2026-12-21
 ---
 
-# LTE Still Tracker (`myprojects/lte_still_tracker/`)
+# LTE Still Tracker (`myprojects/experiments/lte_still_tracker/`)
 
 Prototype tracker that implements [[adr/0008-lte-primary-activity-tracking|ADR 0008]]:
 the LIS2DH12 any-motion interrupt drives the activity state, LTE cell reports are the
@@ -106,7 +106,7 @@ Defined in the app's `Kconfig`; `prj.conf` sets the same values as the defaults.
   GNSS fix of up to `STILL_APP_GNSS_TIMEOUT_SECONDS`.
 - Motion during a GNSS or LTE job is handled only after the job.
 
-Build, flash, and log capture: the app's [README](../../myprojects/lte_still_tracker/README.md).
+Build, flash, and log capture: the app's [README](../../myprojects/experiments/lte_still_tracker/README.md).
 
 ## Related Notes
 
