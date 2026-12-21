@@ -1,0 +1,255 @@
+#
+# Copyright (c) 2026 Cellular Asset Tracker Project
+# SPDX-License-Identifier: Apache-2.0
+#
+
+menu "GPS Accelerometer MQTT Asset Tracker Configuration"
+
+config TRACKER_VERSION_MAJOR
+	int "Major version number"
+	default 1
+
+config TRACKER_VERSION_MINOR
+	int "Minor version number"
+	default 0
+
+config TRACKER_VERSION_PATCH
+	int "Patch version number"
+	default 0
+
+choice TRACKER_SLEEP_MODE
+	prompt "Sleep backend while in ROOST (still)"
+	default TRACKER_SLEEP_SYSTEM_ON_IDLE
+	help
+	  Selects which sleep backend file is compiled and used when the
+	  tracker is still in ROOST: System ON Idle (tracker_sleep_idle.c) or
+	  nRF9160 System OFF (tracker_sleep_sysoff.c).
+
+config TRACKER_SLEEP_SYSTEM_ON_IDLE
+	bool "System ON Idle (radio offline, RAM backlog)"
+	help
+	  Keeps the CPU in System ON Idle waiting on LIS2DH12 any-motion
+	  interrupts or the MODE button while LTE and GNSS are deactivated.
+	  Retains the adaptive-stride backlog in RAM.
+
+config TRACKER_SLEEP_SYSTEM_OFF
+	bool "System OFF (sys_poweroff, LIS2DH12 INT1 wake, NVS flash backlog)"
+	select POWEROFF
+	select TRACKER_BACKLOG_PERSIST_NVS
+	help
+	  Shuts down the modem cleanly, arms LIS2DH12 any-motion on INT1
+	  (P0.29) and optional MODE button (sw0), and enters nRF9160 System OFF
+	  via sys_poweroff(). Persists the adaptive-stride backlog in NVS flash
+	  so unsent fixes survive cold boots.
+
+endchoice
+
+config TRACKER_BACKLOG_PERSIST_NVS
+	bool "Persist adaptive-stride backlog in internal NVS flash"
+	default n
+	select FLASH
+	select FLASH_MAP
+	select FLASH_PAGE_LAYOUT
+	select NVS
+	help
+	  Saves unsent GPS fixes and adaptive-stride state (next_seq, stride)
+	  to the NVS storage_partition so they survive System OFF cold boots.
+
+config TRACKER_BACKLOG_CAPACITY
+	int "Un-sent GPS location backlog capacity"
+	range 1 200
+	default 40
+	help
+	  Maximum number of GNSS fixes retained while LTE registration, MQTT
+	  connect, or publish is failing. Uses ADR 0005 adaptive stride
+	  sampling to keep retained fixes evenly spread across long outages.
+
+config TRACKER_BUTTON_WAKEUP
+	bool "Allow sw0 (MODE button) to wake and trigger a fix"
+	default y
+	depends on GPIO
+	help
+	  Allows pressing MODE (sw0, P0.12) to wake from sleep and trigger an
+	  immediate GNSS + LTE/MQTT cycle on the bench.
+
+menu "Accelerometer Wake Policy (LIS2DH12)"
+
+config TRACKER_ACCEL_ODR_HZ
+	int "Accelerometer output data rate in Hz"
+	default 10
+	range 1 200
+	help
+	  Supported LIS2DH12 rates: 1, 10, 25, 50, 100, or 200 Hz.
+
+config TRACKER_ACCEL_RANGE_G
+	int "Accelerometer full-scale range in g"
+	default 4
+	range 2 16
+	help
+	  Supported LIS2DH12 full-scale ranges: 2, 4, 8, or 16 g.
+
+config TRACKER_ACCEL_MOTION_THRESHOLD_MS2
+	int "Any-motion wake threshold in m/s^2"
+	default 3
+	range 1 156
+	help
+	  Slope threshold for the LIS2DH12 any-motion interrupt on INT1.
+
+config TRACKER_ACCEL_MOTION_DURATION_SAMPLES
+	int "Any-motion wake duration in ODR samples"
+	default 1
+	range 0 127
+	help
+	  Consecutive samples above threshold required to assert INT1.
+
+config TRACKER_ACCEL_WINDOW_MS
+	int "Activity classifier window length (ms)"
+	default 2000
+	range 500 10000
+
+config TRACKER_ACCEL_IDLE_VAR_MG2
+	int "Variance of |a| at or below which a window is STILL (mg^2)"
+	default 400
+
+config TRACKER_ACCEL_ACTIVE_VAR_MG2
+	int "Variance of |a| at or above which a window is ACTIVE (mg^2)"
+	default 2500
+
+config TRACKER_ACCEL_WAKE_CONFIRM_WINDOWS
+	int "Consecutive ACTIVE windows to confirm movement"
+	default 2
+	range 1 100
+
+config TRACKER_ACCEL_SLEEP_CONFIRM_WINDOWS
+	int "Consecutive STILL windows to confirm stop/still"
+	default 3
+	range 1 100
+
+config TRACKER_ACCEL_MIN_WAKE_INTERVAL_S
+	int "Minimum seconds between motion-triggered wake fixes"
+	default 30
+	range 0 86400
+
+config TRACKER_MOVING_FIX_INTERVAL_S
+	int "Periodic GNSS fix interval while continuously moving (seconds, 0 disables)"
+	default 60
+	range 0 86400
+	help
+	  While in AWAKE (moving), take an additional GNSS + MQTT cycle every
+	  N seconds. Set 0 to acquire fixes only on movement start and stop.
+
+config TRACKER_ACCEL_IMMOBILE_SECONDS
+	int "Seconds without motion in ROOST before immobile check (System ON Idle)"
+	default 600
+	range 10 604800
+
+config TRACKER_IMMOBILE_FIX_ENABLE
+	bool "Trigger a GNSS + upload cycle when immobile timeout expires"
+	default y
+	depends on TRACKER_SLEEP_SYSTEM_ON_IDLE
+
+endmenu
+
+menu "GNSS, LTE, and MQTT"
+
+config MQTT_BROKER_HOSTNAME
+	string "MQTT Broker Hostname"
+	default "test.mosquitto.org"
+
+config MQTT_BROKER_PORT
+	int "MQTT Broker Port"
+	default 8883
+
+config MQTT_PUB_TOPIC
+	string "MQTT Publish Topic"
+	default "test/nrf91/gps"
+
+config MQTT_PUB_QOS
+	int "MQTT publish QoS"
+	range 0 1
+	default 1
+
+config MQTT_CLIENT_ID
+	string "MQTT Client ID (leave blank to derive nrf-<IMEI>)"
+	default ""
+
+config MQTT_BROKER_USERNAME
+	string "MQTT broker username"
+	default ""
+
+config MQTT_BROKER_PASSWORD
+	string "MQTT broker password"
+	default ""
+
+config TRACKER_GNSS_TIMEOUT_SECONDS
+	int "Single-fix GNSS timeout (seconds)"
+	range 10 65535
+	default 300
+
+config TRACKER_LTE_CONNECT_MAX_ATTEMPTS
+	int "Maximum LTE registration attempts per upload cycle"
+	range 1 100
+	default 1
+
+config TRACKER_LTE_CONNECT_TIMEOUT
+	int "Timeout for each LTE registration attempt (seconds)"
+	range 5 600
+	default 30
+
+config TRACKER_GNSS_DIAGNOSTICS
+	bool "Enable detailed GNSS and NMEA diagnostics"
+	default n
+
+config GNSS_LOW_ACCURACY
+	bool "Allow low-accuracy GNSS fixes"
+	default y
+
+config GNSS_HIGH_ACCURACY_TIMING_SOURCE
+	bool "Use TCXO crystal oscillator timing source for GNSS"
+	default n
+
+config TRACKER_CIRCUIT_DOJO_GNSS_SETUP
+	bool "Enable Circuit Dojo / SparkFun nRF9160 GNSS antenna GPIO setup"
+	default y if BOARD_CIRCUITDOJO_FEATHER_NRF9160_NS
+	default y if BOARD_SPARKFUN_THING_PLUS_NRF9160_NS
+	depends on GPIO
+
+config TRACKER_GNSS_POWER_MODE_PIN
+	int "Circuit Dojo GNSS power-mode GPIO pin"
+	default 13
+	range 0 31
+	depends on TRACKER_CIRCUIT_DOJO_GNSS_SETUP
+
+config STARTUP_LED
+	bool "Show tracker states with board LED blink groups"
+	default y if BOARD_CIRCUITDOJO_FEATHER_NRF9160_NS
+	default y if BOARD_SPARKFUN_THING_PLUS_NRF9160_NS
+	depends on GPIO
+	help
+	  Blink led0 in groups: 2 for GNSS finding, 3 for LTE registration,
+	  4 for MQTT upload. Off during ROOST sleep.
+
+config WORKING_LED_BLINK_INTERVAL_MS
+	int "Status LED pulse interval (ms)"
+	range 100 60000
+	default 200
+	depends on STARTUP_LED
+
+config WORKING_LED_GROUP_PAUSE_MS
+	int "Status LED pause between groups (ms)"
+	range 100 60000
+	default 1000
+	depends on STARTUP_LED
+
+config ENABLE_LEDS
+	bool "Enable optional DK library status LEDs"
+	default n
+	select DK_LIBRARY
+
+endmenu
+
+endmenu
+
+menu "Zephyr Kernel"
+source "Kconfig.zephyr"
+endmenu

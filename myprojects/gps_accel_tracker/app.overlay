@@ -1,0 +1,19 @@
+/*
+ * Route LIS2DH12 any-motion interrupt to INT1 (P0.29 on SparkFun Thing Plus
+ * nRF9160, which wires only INT1), keep INT1 non-latched so System OFF level
+ * sense does not stick high, and disconnect the SDO/SA0 pull-up to reduce
+ * leakage current.
+ */
+&lis2dh {
+	anym-on-int1;
+	anym-no-latch;
+	disconnect-sdo-sa0-pull-up;
+};
+
+/*
+ * Detect INT1 edge on P0.29 with GPIO PORT/SENSE instead of a GPIOTE IN
+ * channel for lower idle current in System ON Idle mode.
+ */
+&gpio0 {
+	sense-edge-mask = <(1 << 29)>;
+};
