@@ -2,7 +2,7 @@
 title: 3D-Printed Enclosure
 tags: [hardware, enclosure, 3d-print]
 category: hardware
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 # 3D-Printed Enclosure
@@ -20,11 +20,13 @@ collide or a mesh is not watertight.
 | Script | Output | Use |
 | --- | --- | --- |
 | [`demo_tray.py`](../../3dModel/demo_tray.py) | `output/demo_tray/` | **Current demo model.** Open one-piece tray for the board, GPS module, solar panel, and battery |
-| [`enclosure_solar.py`](../../3dModel/enclosure_solar.py) | `output/solar/` | Draft closed box for the same parts, with a snap-fit lid |
+| [`enclosure_solar.py`](../../3dModel/enclosure_solar.py) | `output/solar/` | Draft closed box for the same parts, with a snap-fit lid. **Too long for the printer bed.** |
 | [`enclosure.py`](../../3dModel/enclosure.py) | `output/` | Closed box for the board only, with a snap-fit lid. The other scripts import its board data. |
 
 The GPS module sits beside the solar panel, not below it, so that the panel does
-not block the sky. In the demo tray their top faces are level if the panel is as
+not block the sky. In the demo tray it sits at the middle of the panel's long side,
+which keeps the tray short enough for the printer; in the draft closed box it is
+still past the short end. In the demo tray their top faces are level if the panel is as
 thick as `PANEL_T`. The board and battery lie below the panel. In the draft closed box the board lies face down, and its
 buttons are reached through holes in the floor.
 
@@ -42,6 +44,9 @@ buttons are reached through holes in the floor.
 
 ## Printing and assembly
 
+- The printer takes parts up to 150 x 150 x 150 mm (supplied by the user).
+  `demo_tray.py` stops if the tray does not leave `BED_MARGIN` free on each side
+  for a skirt or brim. The other scripts do not check this.
 - Print all parts in the exported orientation. PETG suits a prototype; ASA suits
   outdoor use. Do not use carbon-filled filament near the antennas.
 - No screws or glue are needed.

@@ -8,8 +8,9 @@ Run: uv run demo_tray.py   (writes output/demo_tray/)
 Design notes: ../docs-obsidian/hardware/enclosure.md
 
 Units are mm. The panel spans x = 0..PANEL_X and y = 0..PANEL_Y, on corner posts
-above the board and battery. The GPS module sits past the panel end, with its
-top level with the panel. The USB-C port is at the other end.
+above the board and battery. The GPS module sits beside the middle of the long
++Y side of the panel, with its top level with the panel; past the short end it
+would make the tray too long for the print bed. The USB-C port is at x = 0.
 """
 import cadquery as cq
 
@@ -19,10 +20,13 @@ from enclosure import cyl, overlap, rbox
 OUT = e.OUT / "demo_tray"
 
 # User-supplied sizes; the GPS module is measured
-GPS_X, GPS_Y, GPS_Z = 37.0, 45.0, 14.0
+GPS_X, GPS_Y, GPS_Z = 45.0, 37.0, 14.0
 PANEL_X, PANEL_Y = 107.0, 61.0
 PANEL_T = 2.5  # assumed; sets the height of the GPS seat
 BATT_X, BATT_Y, BATT_Z = 40.0, 60.0, 5.0
+
+BED = 150.0  # user-supplied printer limit on each axis
+BED_MARGIN = 5.0  # on each side, for a skirt or brim
 
 FLOOR = 1.2
 WALL = 1.2
@@ -40,8 +44,8 @@ PCB_TOP = PCB_Z + e.PCB_T
 LEDGE_Z = FLOOR + POST_H
 PANEL_TOP = LEDGE_Z + PANEL_T
 GPS_SEAT_Z = PANEL_TOP - GPS_Z
-GPS_X0 = PANEL_X + EDGE + FIT
-GPS_Y0 = (PANEL_Y - GPS_Y) / 2
+GPS_X0 = (PANEL_X - GPS_X) / 2
+GPS_Y0 = PANEL_Y + EDGE + FIT
 GPS_X1, GPS_Y1 = GPS_X0 + GPS_X, GPS_Y0 + GPS_Y
 
 # Board: USB-C end at x = 0, battery connector towards +Y
@@ -76,8 +80,8 @@ def floor():
     def plan(inset, z0, z1, r):
         main = slab(-EDGE + inset, PANEL_X + EDGE - inset,
                     -EDGE + inset, PANEL_Y + EDGE - inset, r, z0, z1)
-        tail = slab(PANEL_X - 10, GPS_X1 + EDGE - inset,
-                    GPS_Y0 - EDGE + inset, GPS_Y1 + EDGE - inset, r, z0, z1)
+        tail = slab(GPS_X0 - EDGE + inset, GPS_X1 + EDGE - inset,
+                    PANEL_Y - 10, GPS_Y1 + EDGE - inset, r, z0, z1)
         return main.union(tail)
     return plan(0, 0, FLOOR + RIM_H, 1.5).cut(
         plan(WALL, FLOOR, FLOOR + RIM_H + 1, 0.6))
@@ -162,9 +166,9 @@ def main():
     batt = block(BATT_X0, BATT_X0 + BATT_X, BATT_Y0, BATT_Y0 + BATT_Y,
                  FLOOR, FLOOR + BATT_Z)
     print(f"GPS seat is {GPS_SEAT_Z - FLOOR:.1f} mm above the floor, "
-          f"{GPS_X0 - PANEL_X:.1f} mm from the panel; "
+          f"{GPS_Y0 - PANEL_Y:.1f} mm from the panel; "
           f"{LEDGE_Z - PCB_Z:.1f} mm from PCB underside to panel")
-    if GPS_SEAT_Z < FLOOR or GPS_X0 <= PANEL_X:
+    if GPS_SEAT_Z < FLOOR or GPS_Y0 <= PANEL_Y:
         raise SystemExit("FAIL: the GPS module must be beside the panel "
                          "and level with it")
     items = {"tray": tray, "board": board, "gps": gps, "panel": panel,
@@ -184,11 +188,14 @@ def main():
     print(f"hooks: board lifted 0.8 mm hits the tray by {held:.2f} mm3")
     if held < 1:
         raise SystemExit("FAIL: the hooks do not hold the board")
+    bb = tray.val().BoundingBox()
+    if max(bb.xlen, bb.ylen, bb.zlen) > BED - 2 * BED_MARGIN:
+        raise SystemExit("FAIL: the tray is too large for the print bed")
     e.export_parts({"tray": tray}, OUT)
 
     grey, green, gold = (.75, .77, .8), (.1, .5, .25), (.9, .7, .2)
     navy, red = (.1, .12, .3), (.85, .35, .3)
-    mid = (70, PANEL_Y / 2, 8)
+    mid = (PANEL_X / 2, GPS_Y1 / 2, 8)
     eye = (-60, -130, 140)
     parts = [(tray, grey, 1), (board, green, 1), (gps, gold, 1),
              (batt, red, 1)]
@@ -196,7 +203,7 @@ def main():
     e.render(parts, OUT / "preview_no_panel.png", eye, mid)
     e.render(parts + [(panel, navy, 1)], OUT / "preview_demo.png", eye, mid)
     e.render(parts + [(panel, navy, 1)], OUT / "preview_side.png",
-             (70, -400, 25), mid)
+             (PANEL_X / 2, -400, 25), mid)
 
 
 if __name__ == "__main__":
