@@ -122,8 +122,11 @@ config TRACKER_ACCEL_WAKE_CONFIRM_WINDOWS
 
 config TRACKER_ACCEL_SLEEP_CONFIRM_WINDOWS
 	int "Consecutive STILL windows to confirm stop/still"
-	default 3
+	default 15
 	range 1 100
+	help
+	  A stop ends GNSS and switches to LTE. Smooth gliding can look still,
+	  so keep this long enough to bridge a glide.
 
 config TRACKER_ACCEL_MIN_WAKE_INTERVAL_S
 	int "Minimum seconds between motion-triggered wake fixes"
@@ -131,22 +134,33 @@ config TRACKER_ACCEL_MIN_WAKE_INTERVAL_S
 	range 0 86400
 
 config TRACKER_MOVING_FIX_INTERVAL_S
-	int "Periodic GNSS fix interval while continuously moving (seconds, 0 disables)"
+	int "Periodic GNSS fix interval while moving (seconds, 0 disables)"
 	default 60
 	range 0 86400
 	help
-	  While in AWAKE (moving), take an additional GNSS + MQTT cycle every
-	  N seconds. Set 0 to acquire fixes only on movement start and stop.
+	  While in AWAKE (moving), take a GNSS fix every N seconds and store it
+	  in the backlog. LTE stays off until the tracker is still. Set 0 to
+	  take one fix per confirmed movement only.
 
-config TRACKER_ACCEL_IMMOBILE_SECONDS
-	int "Seconds without motion in ROOST before immobile check (System ON Idle)"
+config TRACKER_STILL_LTE_INTERVAL_S
+	int "Periodic LTE report interval while still (seconds, 0 disables)"
 	default 600
-	range 10 604800
-
-config TRACKER_IMMOBILE_FIX_ENABLE
-	bool "Trigger a GNSS + upload cycle when immobile timeout expires"
-	default y
+	range 0 604800
 	depends on TRACKER_SLEEP_SYSTEM_ON_IDLE
+	help
+	  While in ROOST (still), send an LTE cell report and retry the backlog
+	  every N seconds. Set 0 to report once per stop only. System OFF has no
+	  timer, so that backend always reports once per stop.
+
+config TRACKER_LTE_MIN_INTERVAL_S
+	int "Minimum seconds between LTE cycles"
+	default 120
+	range 0 86400
+	depends on TRACKER_SLEEP_SYSTEM_ON_IDLE
+	help
+	  A stop that follows the previous LTE cycle too closely delays its
+	  report instead of dropping it, so that short hops do not reconnect LTE
+	  every time.
 
 endmenu
 
@@ -196,6 +210,16 @@ config TRACKER_LTE_CONNECT_TIMEOUT
 	range 5 600
 	default 30
 
+config TRACKER_CELL_MEAS_TIMEOUT
+	int "LTE neighbor cell measurement timeout (seconds)"
+	range 5 300
+	default 30
+
+config TRACKER_MAX_NEIGHBOR_CELLS
+	int "Maximum neighbor cells stored per report"
+	range 0 16
+	default 6
+
 config TRACKER_GNSS_DIAGNOSTICS
 	bool "Enable detailed GNSS and NMEA diagnostics"
 	default n
@@ -226,8 +250,9 @@ config STARTUP_LED
 	default y if BOARD_SPARKFUN_THING_PLUS_NRF9160_NS
 	depends on GPIO
 	help
-	  Blink led0 in groups: 2 for GNSS finding, 3 for LTE registration,
-	  4 for MQTT upload. Off during ROOST sleep.
+	  Blink led0 continuously for 1 s when the tracker starts operating
+	  (boot or motion wake), twice before LTE starts, and in repeated
+	  groups of 3 while GNSS runs. Off otherwise.
 
 config WORKING_LED_BLINK_INTERVAL_MS
 	int "Status LED pulse interval (ms)"

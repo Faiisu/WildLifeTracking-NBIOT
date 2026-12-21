@@ -26,7 +26,7 @@ bool tracker_sleep_take_button_press(void);
  *   - System ON Idle: deactivates radios, arms LIS2DH12 INT1, blocks on sem.
  *   - System OFF: shuts down modem, arms LIS2DH12 INT1 + MODE, calls sys_poweroff().
  *
- * Returns 0 if woken by motion or button, -EAGAIN on immobile timeout, or a
+ * Returns 0 if woken by motion or button, -EAGAIN when max_wait expires, or a
  * negative errno if sleep setup failed.
  */
 int tracker_sleep_roost_wait(k_timeout_t max_wait,

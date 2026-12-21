@@ -2,15 +2,12 @@
  * Copyright (c) 2026 Cellular Asset Tracker Project
  * SPDX-License-Identifier: Apache-2.0
  *
- * Merged GPS + Accelerometer + Adaptive-Stride Backlog Tracker:
- *   1. LIS2DH12 activity wake policy (ROOST -> CANDIDATE -> AWAKE), triggering
- *      a GPS-first fix on confirmed movement AND on confirmed stop/still.
- *   2. GPS-first GNSS PVT fix -> LTE -> MQTTS (unified JSON, QoS 1 PUBACK).
- *   3. ADR 0005 adaptive-stride backlog retaining unsent fixes when LTE or
- *      MQTT is unavailable (RAM in System ON Idle; NVS flash in System OFF).
- *   4. Selectable sleep backend compiled separately:
- *        - tracker_sleep_idle.c   (CONFIG_TRACKER_SLEEP_SYSTEM_ON_IDLE=y)
- *        - tracker_sleep_sysoff.c (CONFIG_TRACKER_SLEEP_SYSTEM_OFF=y)
+ * Activity-split tracker (ADR 0010):
+ *   - Moving (AWAKE): GNSS fixes only, stored in the ADR 0005 backlog. LTE off.
+ *   - Still (ROOST):  LTE only: one cell report plus the stored GNSS track.
+ *   - The LIS2DH12 classifier (ROOST -> CANDIDATE -> AWAKE) picks the radio, and
+ *     a landing during a GNSS search ends that search.
+ * The MODE button runs one GNSS fix and one LTE cycle in any state.
  */
 
 #include <errno.h>
@@ -38,7 +35,18 @@ enum activity_state {
 	ACTIVITY_AWAKE,
 };
 
+/* next_lte_ms value meaning that no LTE cycle is scheduled. */
+#define LTE_NOT_SCHEDULED INT64_MAX
+
 static bool mqtt_ready;
+static int64_t last_lte_ms = INT64_MIN / 2;
+static int64_t next_lte_ms = LTE_NOT_SCHEDULED;
+
+static struct {
+	enum tracker_window_class cls;
+	uint32_t active_run;
+	uint32_t still_run;
+} activity;
 
 static void location_fix_from_pvt(struct tracker_location_fix *fix,
 				  const struct nrf_modem_gnss_pvt_data_frame *pvt)
@@ -76,56 +84,99 @@ static bool ensure_radio_initialized(void)
 	return true;
 }
 
-/*
- * GPS-first cycle with ADR 0005 outage backlog:
- *   1. Acquire a single GNSS fix while LTE is deactivated.
- *   2. Immediately store the fix in the adaptive-stride backlog.
- *   3. Stop and deactivate GNSS, then connect LTE (bounded attempts).
- *   4. If LTE + MQTT succeed, drain the backlog (evicting only on QoS 1 PUBACK).
- *   5. Always deactivate radios before returning to the activity loop.
- */
-static void run_gps_and_upload_cycle(const char *trigger_reason)
+static void activity_reset(void)
 {
-	struct nrf_modem_gnss_pvt_data_frame pvt;
+	activity.cls = TRACKER_WINDOW_STILL;
+	activity.active_run = 0;
+	activity.still_run = 0;
+}
+
+/* Sample one window and update the run counters. */
+static int activity_sample(bool (*cancel_fn)(void))
+{
+	int64_t mean_mg = 0;
+	int64_t var_mg2 = 0;
+	int err;
+
+	err = tracker_accel_sample_and_classify(activity.cls, cancel_fn, &activity.cls,
+						&mean_mg, &var_mg2);
+	if (err != 0) {
+		return err;
+	}
+
+	LOG_INF("window mean=%d mg var=%d mg^2 -> %s", (int)mean_mg, (int)var_mg2,
+		activity.cls == TRACKER_WINDOW_ACTIVE ? "ACTIVE" : "STILL");
+
+	if (activity.cls == TRACKER_WINDOW_ACTIVE) {
+		activity.active_run++;
+		activity.still_run = 0;
+	} else {
+		activity.still_run++;
+		activity.active_run = 0;
+	}
+
+	return 0;
+}
+
+static bool activity_is_still(void)
+{
+	return activity.still_run >= CONFIG_TRACKER_ACCEL_SLEEP_CONFIRM_WINDOWS;
+}
+
+/* GNSS wait hook: keep classifying during the search and stop it on landing. */
+static bool landed_during_gnss(void)
+{
+	if (activity_sample(NULL) != 0) {
+		/* Cannot classify: keep searching until the GNSS timeout. */
+		k_sleep(K_SECONDS(1));
+		return false;
+	}
+
+	return activity_is_still();
+}
+
+/* Take one GNSS fix with LTE off and store it in the backlog. */
+static void run_gnss_cycle(const char *reason, bool (*should_abort)(void))
+{
+	struct nrf_modem_gnss_pvt_data_frame pvt = { 0 };
 	struct tracker_location_fix fix;
 	int err;
 
-	LOG_INF("=== GPS + LTE/MQTT cycle (trigger: %s, backlog: %zu) ===",
-		trigger_reason, tracker_backlog_count());
+	LOG_INF("=== GNSS cycle (trigger: %s, backlog: %zu) ===",
+		reason, tracker_backlog_count());
 
 	if (!ensure_radio_initialized()) {
 		return;
 	}
 
-	/* Step 1: GPS-first GNSS fix (LTE off). */
 	tracker_ui_set_state(TRACKER_UI_GNSS);
 	err = tracker_modem_activate_gnss();
 	if (err == 0) {
 		err = tracker_gnss_start();
 		if (err == 0) {
-			err = tracker_gnss_wait_for_fix(&pvt);
+			err = tracker_gnss_wait_for_fix(&pvt, should_abort);
 		}
-		/* Always stop and deactivate GNSS before activating LTE. */
 		tracker_gnss_stop();
 	}
 
 	if (err == 0) {
 		location_fix_from_pvt(&fix, &pvt);
 		tracker_backlog_add(&fix);
+		LOG_INF("Fix stored (%zu in backlog, stride %u)",
+			tracker_backlog_count(), tracker_backlog_stride());
+	} else if (err == -ECANCELED) {
+		LOG_INF("GNSS search stopped: tracker is still");
 	} else {
-		LOG_WRN("GNSS fix failed (%d); %zu buffered fix(es) pending",
-			err, tracker_backlog_count());
+		LOG_WRN("GNSS fix failed: %d", err);
 	}
 
-	/* Step 2: Upload current + any previously buffered fixes if backlog is non-empty. */
-	if (tracker_backlog_count() == 0U) {
-		tracker_modem_ensure_radios_off();
-		tracker_ui_set_state(TRACKER_UI_IDLE);
-		return;
-	}
+	tracker_ui_set_state(TRACKER_UI_IDLE);
+}
 
-	tracker_ui_set_state(TRACKER_UI_LTE);
-	err = -ETIMEDOUT;
+static int lte_connect_with_retries(void)
+{
+	int err = -ETIMEDOUT;
+
 	for (int attempt = 1; attempt <= CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS; attempt++) {
 		err = tracker_modem_connect(K_SECONDS(CONFIG_TRACKER_LTE_CONNECT_TIMEOUT));
 		if (err == 0) {
@@ -138,61 +189,124 @@ static void run_gps_and_upload_cycle(const char *trigger_reason)
 		}
 	}
 
-	if (err != 0) {
-		LOG_WRN("No LTE network; %zu fix(es) retained in adaptive-stride backlog (stride %u)",
-			tracker_backlog_count(), tracker_backlog_stride());
-		tracker_modem_ensure_radios_off();
-		tracker_ui_set_state(TRACKER_UI_IDLE);
-		return;
+	return err;
+}
+
+/* Publish stored fixes oldest first, evicting each only after its PUBACK. */
+static int drain_backlog(void)
+{
+	struct tracker_location_fix fix;
+	size_t delivered = 0;
+	int err = 0;
+
+	while (tracker_backlog_peek_oldest(&fix)) {
+		err = tracker_mqtt_publish_location(&fix, K_SECONDS(15));
+		if (err != 0) {
+			LOG_ERR("Location publish failed: %d", err);
+			break;
+		}
+		tracker_backlog_remove_oldest();
+		delivered++;
 	}
 
+	LOG_INF("Delivered %zu GNSS fix(es), %zu remaining",
+		delivered, tracker_backlog_count());
+	return err;
+}
+
+/* Send one cell report and the stored GNSS track over LTE. GNSS stays off. */
+static void run_lte_cycle(const char *reason)
+{
+	struct tracker_cell_report report;
+	bool have_report;
+	int err;
+
+	LOG_INF("=== LTE cycle (trigger: %s, backlog: %zu) ===",
+		reason, tracker_backlog_count());
+
+	if (!ensure_radio_initialized()) {
+		goto out;
+	}
 	if (!mqtt_ready) {
-		LOG_WRN("MQTT not initialized (check CA cert/credentials); %zu fix(es) retained",
-			tracker_backlog_count());
-		tracker_modem_ensure_radios_off();
-		tracker_ui_set_state(TRACKER_UI_IDLE);
-		return;
+		LOG_WRN("MQTT not initialized (check CA cert/credentials); LTE cycle skipped");
+		goto out;
 	}
 
-	tracker_ui_set_state(TRACKER_UI_MQTT);
+	tracker_ui_set_state(TRACKER_UI_LTE);
+	err = lte_connect_with_retries();
+	if (err != 0) {
+		LOG_WRN("No LTE network; %zu fix(es) retained", tracker_backlog_count());
+		goto out;
+	}
+
+	err = tracker_modem_measure_cells(&report, K_SECONDS(CONFIG_TRACKER_CELL_MEAS_TIMEOUT));
+	have_report = (err == 0);
+	if (!have_report) {
+		LOG_WRN("Cell measurement failed (%d); sending the backlog only", err);
+		if (tracker_backlog_count() == 0U) {
+			goto out;
+		}
+	}
+
 	err = tracker_mqtt_connect(K_SECONDS(15));
-	if (err == 0) {
-		size_t delivered = 0;
-
-		while (tracker_backlog_peek_oldest(&fix)) {
-			err = tracker_mqtt_publish_location(&fix, K_SECONDS(15));
-			if (err != 0) {
-				LOG_ERR("Location publish failed (%d); %zu fix(es) remain in backlog",
-					err, tracker_backlog_count());
-				break;
-			}
-			/* Evict only after QoS 1 PUBACK confirmation. */
-			tracker_backlog_remove_oldest();
-			delivered++;
-		}
-		if (delivered > 0U) {
-			LOG_INF("Delivered %zu GPS fix(es) (%zu remaining in backlog)",
-				delivered, tracker_backlog_count());
+	if (err == 0 && have_report) {
+		err = tracker_mqtt_publish_cell_report(&report, K_SECONDS(15));
+		if (err != 0) {
+			LOG_ERR("Cell report publish failed: %d", err);
 		}
 	}
-
+	if (err == 0) {
+		(void)drain_backlog();
+	}
 	(void)tracker_mqtt_disconnect(K_SECONDS(10));
+
+out:
 	tracker_modem_ensure_radios_off();
 	tracker_ui_set_state(TRACKER_UI_IDLE);
+
+	/* Schedule the next report for as long as the tracker stays still. */
+	last_lte_ms = k_uptime_get();
+	next_lte_ms = LTE_NOT_SCHEDULED;
+#if defined(CONFIG_TRACKER_SLEEP_SYSTEM_ON_IDLE)
+	if (CONFIG_TRACKER_STILL_LTE_INTERVAL_S > 0) {
+		next_lte_ms = last_lte_ms +
+			(int64_t)CONFIG_TRACKER_STILL_LTE_INTERVAL_S * 1000LL;
+	}
+#endif
+}
+
+/* Report a confirmed stop, delayed when the previous LTE cycle was recent. */
+static void schedule_stop_report(void)
+{
+	next_lte_ms = k_uptime_get();
+#if defined(CONFIG_TRACKER_SLEEP_SYSTEM_ON_IDLE)
+	next_lte_ms = MAX(next_lte_ms, last_lte_ms +
+			  (int64_t)CONFIG_TRACKER_LTE_MIN_INTERVAL_S * 1000LL);
+#endif
+}
+
+static k_timeout_t time_until_next_lte(void)
+{
+	if (next_lte_ms == LTE_NOT_SCHEDULED) {
+		return K_FOREVER;
+	}
+
+	return K_MSEC(MAX(next_lte_ms - k_uptime_get(), 0));
+}
+
+static void run_button_cycle(void)
+{
+	run_gnss_cycle("mode-button", NULL);
+	run_lte_cycle("mode-button");
 }
 
 int main(void)
 {
 	enum activity_state state = ACTIVITY_ROOST;
-	enum tracker_window_class cls = TRACKER_WINDOW_STILL;
 	bool woke_motion = false;
 	bool woke_button = false;
-	uint32_t active_run = 0;
-	uint32_t still_run = 0;
 	int64_t last_wake_fix_ms = INT64_MIN / 2;
 	int64_t last_moving_fix_ms = INT64_MIN / 2;
-	int64_t roost_since_ms;
-	bool immobile_handled = false;
 	int err;
 
 	tracker_sleep_boot_init(&woke_motion, &woke_button);
@@ -202,9 +316,10 @@ int main(void)
 	if (err != 0) {
 		LOG_WRN("Tracker UI init failed: %d", err);
 	}
+	tracker_ui_set_state(TRACKER_UI_RUN);
 
 	LOG_INF("=======================================================");
-	LOG_INF("GPS + Accel + Adaptive-Stride Backlog Tracker v%d.%d.%d",
+	LOG_INF("GNSS-while-moving, LTE-while-still Tracker v%d.%d.%d",
 		CONFIG_TRACKER_VERSION_MAJOR,
 		CONFIG_TRACKER_VERSION_MINOR,
 		CONFIG_TRACKER_VERSION_PATCH);
@@ -227,39 +342,30 @@ int main(void)
 		return 0;
 	}
 
+	activity_reset();
 	if (woke_button) {
-		run_gps_and_upload_cycle("mode-button-boot");
-		state = ACTIVITY_ROOST;
+		run_button_cycle();
 	} else if (woke_motion) {
 		LOG_INF("[STATE] CANDIDATE (woken from System OFF by motion; classifying windows)");
 		state = ACTIVITY_CANDIDATE;
+	} else {
+		/* Cold boot: report once so that a new deployment is visible. */
+		next_lte_ms = k_uptime_get();
 	}
-
-	roost_since_ms = k_uptime_get();
 
 	while (true) {
 		if (state == ACTIVITY_ROOST) {
-			k_timeout_t wait = K_FOREVER;
-
-			tracker_ui_set_state(TRACKER_UI_IDLE);
-			if (IS_ENABLED(CONFIG_TRACKER_SLEEP_SYSTEM_ON_IDLE) && !immobile_handled) {
-				int64_t deadline = roost_since_ms +
-					(int64_t)CONFIG_TRACKER_ACCEL_IMMOBILE_SECONDS * 1000LL;
-				int64_t left = deadline - k_uptime_get();
-
-				wait = (left > 0) ? K_MSEC(left) : K_NO_WAIT;
+			if (next_lte_ms <= k_uptime_get()) {
+				run_lte_cycle("still");
 			}
 
+			tracker_ui_set_state(TRACKER_UI_IDLE);
 			woke_motion = false;
 			woke_button = false;
-			err = tracker_sleep_roost_wait(wait, &woke_motion, &woke_button);
+			err = tracker_sleep_roost_wait(time_until_next_lte(),
+						       &woke_motion, &woke_button);
 			if (err == -EAGAIN) {
-				LOG_WRN("[STATE] IMMOBILE: no motion for %d s",
-					CONFIG_TRACKER_ACCEL_IMMOBILE_SECONDS);
-				immobile_handled = true;
-				if (IS_ENABLED(CONFIG_TRACKER_IMMOBILE_FIX_ENABLE)) {
-					run_gps_and_upload_cycle("immobile");
-				}
+				/* The LTE report is due; handled at the top of the loop. */
 				continue;
 			}
 			if (err != 0) {
@@ -269,31 +375,23 @@ int main(void)
 			}
 
 			if (woke_button) {
-				run_gps_and_upload_cycle("mode-button");
-				roost_since_ms = k_uptime_get();
-				immobile_handled = false;
+				run_button_cycle();
 				continue;
 			}
 
 			if (woke_motion) {
-				immobile_handled = false;
-				active_run = 0;
-				still_run = 0;
-				cls = TRACKER_WINDOW_STILL;
+				tracker_ui_set_state(TRACKER_UI_RUN);
+				activity_reset();
 				state = ACTIVITY_CANDIDATE;
 				LOG_INF("[STATE] CANDIDATE (motion interrupt; classifying windows)");
 			}
 			continue;
 		}
 
-		/* CANDIDATE and AWAKE both classify 2 s |a| variance windows. */
-		int64_t mean_mg = 0;
-		int64_t var_mg2 = 0;
-
-		err = tracker_accel_sample_and_classify(
-			cls, tracker_sleep_take_button_press, &cls, &mean_mg, &var_mg2);
+		/* CANDIDATE and AWAKE both classify |a| variance windows. */
+		err = activity_sample(tracker_sleep_take_button_press);
 		if (err == -ECANCELED) {
-			run_gps_and_upload_cycle("mode-button");
+			run_button_cycle();
 			last_moving_fix_ms = k_uptime_get();
 			continue;
 		}
@@ -302,54 +400,38 @@ int main(void)
 			continue;
 		}
 
-		LOG_INF("window mean=%d mg var=%d mg^2 -> %s",
-			(int)mean_mg, (int)var_mg2,
-			cls == TRACKER_WINDOW_ACTIVE ? "ACTIVE" : "STILL");
-
-		if (cls == TRACKER_WINDOW_ACTIVE) {
-			active_run++;
-			still_run = 0;
-		} else {
-			still_run++;
-			active_run = 0;
-		}
-
 		if (state == ACTIVITY_CANDIDATE) {
-			if (cls == TRACKER_WINDOW_STILL) {
+			if (activity.cls == TRACKER_WINDOW_STILL) {
+				/* Keep next_lte_ms: a false wake must not delay the report. */
 				LOG_INF("[STATE] ROOST (false wake: no sustained activity)");
 				state = ACTIVITY_ROOST;
-				roost_since_ms = k_uptime_get();
-			} else if (active_run >= CONFIG_TRACKER_ACCEL_WAKE_CONFIRM_WINDOWS) {
+			} else if (activity.active_run >= CONFIG_TRACKER_ACCEL_WAKE_CONFIRM_WINDOWS) {
 				int64_t now_ms = k_uptime_get();
 
 				state = ACTIVITY_AWAKE;
-				still_run = 0;
-				LOG_INF("[STATE] AWAKE (movement confirmed)");
+				LOG_INF("[STATE] AWAKE (movement confirmed; GNSS only)");
 
 				if ((now_ms - last_wake_fix_ms) >=
 				    (int64_t)CONFIG_TRACKER_ACCEL_MIN_WAKE_INTERVAL_S * 1000LL) {
 					last_wake_fix_ms = now_ms;
-					run_gps_and_upload_cycle("motion-wake");
+					run_gnss_cycle("motion-wake", landed_during_gnss);
 					last_moving_fix_ms = k_uptime_get();
 				} else {
 					LOG_INF("Motion-wake fix suppressed (min interval %d s)",
 						CONFIG_TRACKER_ACCEL_MIN_WAKE_INTERVAL_S);
 				}
 			}
-		} else {
-			/* ACTIVITY_AWAKE: trigger fix on confirmed still/stop, or periodically while moving. */
-			if (still_run >= CONFIG_TRACKER_ACCEL_SLEEP_CONFIRM_WINDOWS) {
-				LOG_INF("[STATE] STILL CONFIRMED -> acquiring resting GPS fix");
-				run_gps_and_upload_cycle("still-stop");
-				state = ACTIVITY_ROOST;
-				roost_since_ms = k_uptime_get();
-				immobile_handled = false;
-			} else if (CONFIG_TRACKER_MOVING_FIX_INTERVAL_S > 0 &&
-				   (k_uptime_get() - last_moving_fix_ms) >=
-				   (int64_t)CONFIG_TRACKER_MOVING_FIX_INTERVAL_S * 1000LL) {
-				run_gps_and_upload_cycle("moving-periodic");
-				last_moving_fix_ms = k_uptime_get();
-			}
+		} else if (!activity_is_still() && CONFIG_TRACKER_MOVING_FIX_INTERVAL_S > 0 &&
+			   (k_uptime_get() - last_moving_fix_ms) >=
+			   (int64_t)CONFIG_TRACKER_MOVING_FIX_INTERVAL_S * 1000LL) {
+			run_gnss_cycle("moving-periodic", landed_during_gnss);
+			last_moving_fix_ms = k_uptime_get();
+		}
+
+		if (state == ACTIVITY_AWAKE && activity_is_still()) {
+			LOG_INF("[STATE] ROOST (still confirmed; switching to LTE)");
+			state = ACTIVITY_ROOST;
+			schedule_stop_report();
 		}
 	}
 

@@ -1,6 +1,8 @@
 # ADR 0008: LTE-Primary Activity-Driven Tracking
 
 ## Status
+**LTE-first position source superseded by [ADR 0010](0010-gnss-while-moving-lte-while-still.md)** (2026-12-21).
+
 Proposed (2026-12-04). Partly implemented in
 [[firmware-and-software/lte-still-tracker|lte_still_tracker]], which builds but has not
 run on hardware. All thresholds and intervals are **planned**, untuned values.

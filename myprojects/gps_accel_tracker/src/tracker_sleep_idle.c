@@ -5,7 +5,7 @@
  * Sleep backend 1: System ON Idle.
  * Radios stay deactivated while the CPU sleeps on a semaphore waiting for a
  * LIS2DH12 any-motion interrupt (INT1, P0.29), MODE button (sw0, P0.12), or
- * immobile timeout. RAM (and the adaptive-stride backlog) is preserved.
+ * the next scheduled LTE report. RAM (and the adaptive-stride backlog) is preserved.
  */
 
 #include <errno.h>

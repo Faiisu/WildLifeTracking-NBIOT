@@ -1,6 +1,8 @@
 # ADR 0009: Fixed LTE Period with GNSS Only After Long Coverage Loss
 
 ## Status
+**Schedule superseded by [ADR 0010](0010-gnss-while-moving-lte-while-still.md)** (2026-12-21).
+
 Proposed (2026-12-04). Not implemented. The schedule rules below were set by the
 user on 2026-12-04; the battery tiers are a planned addition the user has not
 confirmed.

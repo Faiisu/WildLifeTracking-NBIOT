@@ -55,8 +55,14 @@ static void gnss_event_handler(int event)
 			LOG_ERR("Failed to read GNSS PVT data: %d", err);
 			break;
 		}
-		if (k_msgq_put(&gnss_pvt_queue, &pvt, K_NO_WAIT) != 0) {
-			LOG_DBG("GNSS PVT queue full; dropping older status frame");
+		/*
+		 * Drop the oldest frame when full: the waiting thread may be busy
+		 * in should_abort(), and the newest frame can hold the only fix.
+		 */
+		while (k_msgq_put(&gnss_pvt_queue, &pvt, K_NO_WAIT) != 0) {
+			struct nrf_modem_gnss_pvt_data_frame oldest;
+
+			(void)k_msgq_get(&gnss_pvt_queue, &oldest, K_NO_WAIT);
 		}
 		break;
 
@@ -164,7 +170,8 @@ int tracker_gnss_start(void)
 	return 0;
 }
 
-int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt)
+int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt,
+			      bool (*should_abort)(void))
 {
 	k_timepoint_t deadline;
 	int err;
@@ -179,7 +186,17 @@ int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt)
 	deadline = sys_timepoint_calc(K_SECONDS(CONFIG_TRACKER_GNSS_TIMEOUT_SECONDS));
 
 	do {
-		err = k_msgq_get(&gnss_pvt_queue, pvt, sys_timepoint_timeout(deadline));
+		err = k_msgq_get(&gnss_pvt_queue, pvt,
+				 should_abort != NULL ? K_NO_WAIT :
+				 sys_timepoint_timeout(deadline));
+		if (err != 0 && !sys_timepoint_expired(deadline)) {
+			if (should_abort != NULL && should_abort()) {
+				tracker_status_set("GNSS ABORTED");
+				return -ECANCELED;
+			}
+			pvt->flags = 0;
+			continue;
+		}
 		if (err != 0) {
 			tracker_status_set("GNSS FIX TIMEOUT");
 			LOG_WRN("No valid GNSS fix within %d s",
