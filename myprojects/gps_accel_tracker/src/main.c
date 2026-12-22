@@ -437,6 +437,7 @@ int main(void)
 		}
 
 		/* CANDIDATE and AWAKE both classify |a| variance windows. */
+		tracker_ui_set_state(TRACKER_UI_AWAKE);
 		err = activity_sample(tracker_sleep_take_button_press);
 		if (err == -ECANCELED) {
 			run_button_cycle();

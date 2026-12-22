@@ -42,8 +42,9 @@ struct led_pattern {
 static const struct led_pattern patterns[] = {
 	[TRACKER_UI_IDLE] = { 0 },
 	[TRACKER_UI_RUN] = { RUN_SIGNAL_MS / (2 * RUN_INTERVAL_MS), RUN_INTERVAL_MS, false },
-	[TRACKER_UI_LTE] = { 2, CONFIG_WORKING_LED_BLINK_INTERVAL_MS, false },
+	[TRACKER_UI_LTE] = { 2, CONFIG_WORKING_LED_BLINK_INTERVAL_MS, true },
 	[TRACKER_UI_GNSS] = { 3, CONFIG_WORKING_LED_BLINK_INTERVAL_MS, true },
+	[TRACKER_UI_AWAKE] = { 1, CONFIG_WORKING_LED_BLINK_INTERVAL_MS, true },
 };
 
 /* Written by tracker_ui_set_state() only while working_led_work is cancelled. */
@@ -83,6 +84,10 @@ static void working_led_show(enum tracker_ui_state state)
 {
 	struct k_work_sync sync;
 	int err;
+
+	if (pattern == &patterns[state] && pattern->repeat) {
+		return;
+	}
 
 	(void)k_work_cancel_delayable_sync(&working_led_work, &sync);
 	pattern = &patterns[state];
@@ -168,6 +173,7 @@ void tracker_ui_set_state(enum tracker_ui_state state)
 		(void)dk_set_led_on(DK_LED1);
 		break;
 	case TRACKER_UI_RUN:
+	case TRACKER_UI_AWAKE:
 		(void)dk_set_led_on(DK_LED3);
 		break;
 	case TRACKER_UI_IDLE:

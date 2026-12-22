@@ -48,9 +48,10 @@ stateDiagram-v2
 | Signal | Meaning |
 | :--- | :--- |
 | Continuous fast blink for 1 s | In operation: boot, or woken by motion |
-| 2 blinks, once | LTE is about to start |
+| 1 blink, repeating | Sampling motion (classifying or moving, between fixes) |
+| 2 blinks, repeating | LTE cycle in progress |
 | 3 blinks, repeating | GNSS is running (moving, still, or `MODE`) |
-| Off | Sleeping, classifying motion, or LTE in progress |
+| Off | Sleeping, or stopped by an error |
 
 ## Main Settings
 
