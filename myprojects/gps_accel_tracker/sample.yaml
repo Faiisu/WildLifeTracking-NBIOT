@@ -1,5 +1,5 @@
 sample:
-  description: nRF9160 tracker using GNSS while moving and LTE while still, with ADR 0005 adaptive-stride backlog and selectable System ON Idle / System OFF sleep backends
+  description: nRF9160 tracker using GNSS while moving, GNSS with LTE fallback while still, with ADR 0005 adaptive-stride backlog and selectable System ON Idle / System OFF sleep backends
   name: GPS Accel MQTT tracker
 
 common:

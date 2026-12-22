@@ -2,7 +2,7 @@
 title: Architectural Decision Records (ADRs)
 tags: [adr, architecture, index]
 category: adr
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Architectural Decision Records (ADRs)
@@ -22,7 +22,8 @@ Key architectural choices, trade-offs, and implementation status for the Cellula
 | ADR 0007 | [[adr/0007-activity-driven-wake-policy\|Activity-Driven Wake Policy]] | **Proposed** (partly superseded by ADR 0008) | No tracker implements it as written ([[adr/0008-lte-primary-activity-tracking\|ADR 0008]] replaces its position source). The `POLICY` dry-run mode of [[firmware-and-software/accel-awake-test\|accel_awake_test]] implements its accelerometer half. Depends on [[experiments/0007-accel-wake-policy/README\|Experiment 0007]]. |
 | ADR 0008 | [[adr/0008-lte-primary-activity-tracking\|LTE-Primary Activity-Driven Tracking]] | **Proposed** (partly superseded by ADR 0009) | Partly implemented in [[firmware-and-software/lte-still-tracker\|lte_still_tracker]] (`ROOST`, `TRANSIT`, `LANDED`, `SITE`, GNSS refine and fallback); builds, not run on hardware. `IMMOBILE` is not implemented. |
 | ADR 0009 | [[adr/0009-energy-aware-duty-schedule\|Fixed LTE Period with GNSS Only After Long Coverage Loss]] | **Proposed** | Not implemented. [[firmware-and-software/lte-still-tracker\|lte_still_tracker]] still follows ADR 0008 (activity-driven reports, site refine, 30 min no-coverage fallback). Budget in [[experiments/0008-solar-energy-budget-schedule/README\|Experiment 0008]]. |
-| ADR 0010 | [[adr/0010-gnss-while-moving-lte-while-still\|GNSS While Moving, LTE While Still]] | **Accepted (Implemented)** | Implemented in [[firmware-and-software/gps-accel-tracker\|gps_accel_tracker]]; not run on hardware. |
+| ADR 0010 | [[adr/0010-gnss-while-moving-lte-while-still\|GNSS While Moving, LTE While Still]] | **Accepted (Implemented)** (partly superseded by ADR 0011) | Implemented in [[firmware-and-software/gps-accel-tracker\|gps_accel_tracker]]; not run on hardware. |
+| ADR 0011 | [[adr/0011-gnss-first-while-still\|GNSS First While Still, LTE Cell Report as Fallback]] | **Accepted (Implemented)** | Implemented in [[firmware-and-software/gps-accel-tracker\|gps_accel_tracker]]; builds, not run on hardware. |
 
 ---
 Back to [[README|Documentation Hub]]

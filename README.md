@@ -114,7 +114,7 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
 ├── samples/                          # Standalone hardware samples (LIS2DH, sleep, flash, etc.)
 │
 └── myprojects/                       # Firmware and host apps; catalog: docs-obsidian/firmware-and-software/README.md
-    ├── gps_accel_tracker/            # GNSS while moving, LTE while still (ADR 0010; Idle & System OFF)
+    ├── gps_accel_tracker/            # GNSS while moving, GNSS then LTE fallback while still (ADR 0010, 0011)
     ├── lte_mqtt_tracker/             # LTE cell-ID tracker
     ├── lte_vs_gnss_compare/          # Two-stage LTE vs GNSS power comparison
     ├── experiments/                  # Experiments; apps outside this folder are demo (alpha) firmware

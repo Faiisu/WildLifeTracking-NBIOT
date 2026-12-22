@@ -4,6 +4,8 @@
 Accepted (2026-12-21), set by the user. Implemented in
 [[firmware-and-software/gps-accel-tracker|gps_accel_tracker]]; not run on hardware.
 
+**Still-state position source superseded by [ADR 0011](0011-gnss-first-while-still.md)** (2026-12-22).
+
 Supersedes the schedule of [ADR 0009](0009-energy-aware-duty-schedule.md) (fixed LTE
 period, GNSS only after coverage loss) and the LTE-first position source of
 [ADR 0008](0008-lte-primary-activity-tracking.md).

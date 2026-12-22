@@ -4,17 +4,17 @@ tags: [firmware, gnss, lte, mqtt, accelerometer, lis2dh12, backlog, system-off, 
 category: firmware
 app_path: myprojects/gps_accel_tracker
 status: active
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # GPS Accelerometer MQTT Tracker (`myprojects/gps_accel_tracker/`)
 
-Firmware for `sparkfun_thing_plus/nrf9160/ns` and `circuitdojo_feather/nrf9160/ns` (NCS v3.3.0) that uses GNSS while the bird moves and LTE while it is still. The reasons and open risks are in [[adr/0010-gnss-while-moving-lte-while-still|ADR 0010]].
+Firmware for `sparkfun_thing_plus/nrf9160/ns` and `circuitdojo_feather/nrf9160/ns` (NCS v3.3.0) that uses GNSS while the bird moves, and while it is still tries GNSS first with an LTE cell report as the fallback. The reasons and open risks are in [[adr/0010-gnss-while-moving-lte-while-still|ADR 0010]] and [[adr/0011-gnss-first-while-still|ADR 0011]].
 
 | Module | Role |
 | :--- | :--- |
 | `tracker_accel.c` | LIS2DH12 any-motion interrupt (`INT1`, `P0.29`) and the `|a|` variance window classifier. |
-| `tracker_gnss.c` | Single GNSS fix with LTE off. The wait can be ended early by a landing. |
+| `tracker_gnss.c` | Single GNSS fix with LTE off. The wait can be ended early by a landing or a takeoff. |
 | `tracker_backlog.c` | Unsent fixes, per [[adr/0005-adaptive-stride-backlog-retention|ADR 0005]]. |
 | `tracker_modem.c` | LTE registration, and serving and neighbor cell measurement. |
 | `tracker_mqtt.c` | MQTTS publish of cell reports (`source: "lte"`) and fixes (`source: "gnss"`), per the [[api-contract/mqtt-payload-schema|payload schema]]. |
@@ -32,11 +32,13 @@ stateDiagram-v2
     CANDIDATE --> ROOST: STILL window (false wake, no radio)
     CANDIDATE --> AWAKE: ACTIVE windows confirmed, GNSS fix
     AWAKE --> AWAKE: Periodic GNSS fix, LTE off
-    AWAKE --> ROOST: STILL windows confirmed, LTE cycle
+    AWAKE --> ROOST: STILL windows confirmed, still GNSS then LTE cycle
+    ROOST --> AWAKE: Takeoff during still GNSS search
 ```
 
 - **GNSS cycle (moving):** LTE off, one fix, store it in the backlog. Classification continues during the search, and a confirmed stop ends it.
-- **LTE cycle (still):** register, measure cells, connect MQTTS, publish the cell report, then publish the backlog oldest first. Each fix is removed only after its QoS 1 `PUBACK`.
+- **Still GNSS:** just before a due LTE cycle, on each new stop and then at most once per `CONFIG_TRACKER_STILL_GNSS_INTERVAL_S`. A confirmed takeoff ends the search and skips the LTE cycle.
+- **LTE cycle (still):** register, measure cells unless this cycle has a new GNSS fix, connect MQTTS, publish the cell report, then publish the backlog oldest first. Each fix is removed only after its QoS 1 `PUBACK`.
 - **`MODE` button:** one GNSS cycle without early stop, then one LTE cycle.
 
 ## Status LED
@@ -57,6 +59,8 @@ Defaults are in the app `Kconfig` and `config/tracker.conf`. All are untuned.
 | Option | Controls |
 | :--- | :--- |
 | `CONFIG_TRACKER_MOVING_FIX_INTERVAL_S` | GNSS fix interval while moving |
+| `CONFIG_TRACKER_STILL_GNSS_INTERVAL_S` | GNSS attempt interval while still (0: once per stop) |
+| `CONFIG_TRACKER_STILL_GNSS_TIMEOUT_SECONDS` | GNSS timeout while still |
 | `CONFIG_TRACKER_STILL_LTE_INTERVAL_S` | LTE report interval while still (System ON Idle only) |
 | `CONFIG_TRACKER_LTE_MIN_INTERVAL_S` | Shortest gap between LTE cycles; an early stop report is delayed (System ON Idle only) |
 | `CONFIG_TRACKER_ACCEL_WAKE_CONFIRM_WINDOWS` | Windows needed to confirm movement |

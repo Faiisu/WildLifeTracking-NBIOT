@@ -97,7 +97,7 @@ static void gnss_event_handler(int event)
 	}
 }
 
-int tracker_gnss_start(void)
+int tracker_gnss_start(int timeout_s)
 {
 	uint16_t nmea_mask = 0;
 	uint8_t use_case = NRF_MODEM_GNSS_USE_CASE_MULTIPLE_HOT_START;
@@ -148,7 +148,7 @@ int tracker_gnss_start(void)
 		return err;
 	}
 
-	err = nrf_modem_gnss_fix_retry_set(CONFIG_TRACKER_GNSS_TIMEOUT_SECONDS);
+	err = nrf_modem_gnss_fix_retry_set(timeout_s);
 	if (err != 0) {
 		LOG_ERR("Failed to set GNSS fix retry timeout: %d", err);
 		return err;
@@ -166,11 +166,11 @@ int tracker_gnss_start(void)
 		return err;
 	}
 
-	LOG_INF("GNSS started (single-fix timeout: %ds)", CONFIG_TRACKER_GNSS_TIMEOUT_SECONDS);
+	LOG_INF("GNSS started (single-fix timeout: %ds)", timeout_s);
 	return 0;
 }
 
-int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt,
+int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt, int timeout_s,
 			      bool (*should_abort)(void))
 {
 	k_timepoint_t deadline;
@@ -181,9 +181,9 @@ int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt,
 	}
 
 	tracker_status_set("GNSS FINDING");
-	LOG_INF("Waiting for GNSS fix (up to %d s)...", CONFIG_TRACKER_GNSS_TIMEOUT_SECONDS);
+	LOG_INF("Waiting for GNSS fix (up to %d s)...", timeout_s);
 	k_msgq_purge(&gnss_pvt_queue);
-	deadline = sys_timepoint_calc(K_SECONDS(CONFIG_TRACKER_GNSS_TIMEOUT_SECONDS));
+	deadline = sys_timepoint_calc(K_SECONDS(timeout_s));
 
 	do {
 		err = k_msgq_get(&gnss_pvt_queue, pvt,
@@ -199,8 +199,7 @@ int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt,
 		}
 		if (err != 0) {
 			tracker_status_set("GNSS FIX TIMEOUT");
-			LOG_WRN("No valid GNSS fix within %d s",
-				CONFIG_TRACKER_GNSS_TIMEOUT_SECONDS);
+			LOG_WRN("No valid GNSS fix within %d s", timeout_s);
 			return -ETIMEDOUT;
 		}
 #if defined(CONFIG_TRACKER_GNSS_DIAGNOSTICS)

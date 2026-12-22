@@ -125,7 +125,7 @@ config TRACKER_ACCEL_SLEEP_CONFIRM_WINDOWS
 	default 15
 	range 1 100
 	help
-	  A stop ends GNSS and switches to LTE. Smooth gliding can look still,
+	  A stop ends the in-flight GNSS fixes and starts the still schedule. Smooth gliding can look still,
 	  so keep this long enough to bridge a glide.
 
 config TRACKER_ACCEL_MIN_WAKE_INTERVAL_S
@@ -142,14 +142,32 @@ config TRACKER_MOVING_FIX_INTERVAL_S
 	  in the backlog. LTE stays off until the tracker is still. Set 0 to
 	  take one fix per confirmed movement only.
 
+config TRACKER_STILL_GNSS_INTERVAL_S
+	int "Seconds between GNSS attempts while still (0 for once per stop)"
+	default 3600
+	range 0 604800
+	help
+	  While in ROOST, take a GNSS fix on each new stop and then at most
+	  every N seconds, just before a due LTE cycle. A failed attempt falls
+	  back to the LTE cell report. System OFF has no timer, so that backend
+	  always tries once per stop.
+
+config TRACKER_STILL_GNSS_TIMEOUT_SECONDS
+	int "GNSS timeout while still (seconds)"
+	default 120
+	range 10 65535
+	help
+	  Shorter than TRACKER_GNSS_TIMEOUT_SECONDS because a still bird may
+	  have a poor sky view and LTE is available as the fallback.
+
 config TRACKER_STILL_LTE_INTERVAL_S
 	int "Periodic LTE report interval while still (seconds, 0 disables)"
 	default 600
 	range 0 604800
 	depends on TRACKER_SLEEP_SYSTEM_ON_IDLE
 	help
-	  While in ROOST (still), send an LTE cell report and retry the backlog
-	  every N seconds. Set 0 to report once per stop only. System OFF has no
+	  While in ROOST (still), run an LTE cycle every N seconds: retry the
+	  backlog and send a cell report. Set 0 to report once per stop only. System OFF has no
 	  timer, so that backend always reports once per stop.
 
 config TRACKER_LTE_MIN_INTERVAL_S
