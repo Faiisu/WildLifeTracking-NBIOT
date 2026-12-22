@@ -380,8 +380,17 @@ int main(void)
 		LOG_INF("[STATE] CANDIDATE (woken from System OFF by motion; classifying windows)");
 		state = ACTIVITY_CANDIDATE;
 	} else {
-		/* Cold boot: report once so that a new deployment is visible. */
-		next_lte_ms = k_uptime_get();
+		/*
+		 * Cold boot: go to sleep with the radios off. System ON Idle
+		 * sends its first report one still interval later; System OFF
+		 * stays silent until motion or MODE.
+		 */
+#if defined(CONFIG_TRACKER_SLEEP_SYSTEM_ON_IDLE)
+		if (CONFIG_TRACKER_STILL_LTE_INTERVAL_S > 0) {
+			next_lte_ms = k_uptime_get() +
+				(int64_t)CONFIG_TRACKER_STILL_LTE_INTERVAL_S * 1000LL;
+		}
+#endif
 	}
 
 	while (true) {

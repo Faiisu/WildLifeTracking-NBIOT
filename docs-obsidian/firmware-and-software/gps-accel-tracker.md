@@ -25,7 +25,7 @@ Firmware for `sparkfun_thing_plus/nrf9160/ns` and `circuitdojo_feather/nrf9160/n
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ROOST: Cold boot (one LTE cycle)
+    [*] --> ROOST: Cold boot (sleep first, radios off)
     [*] --> CANDIDATE: System OFF wake by motion
     ROOST --> CANDIDATE: Any-motion interrupt
     ROOST --> ROOST: LTE report due
@@ -37,6 +37,7 @@ stateDiagram-v2
 ```
 
 - **GNSS cycle (moving):** LTE off, one fix, store it in the backlog. Classification continues during the search, and a confirmed stop ends it.
+- **Cold boot:** no radio cycle. System ON Idle sends its first report after `CONFIG_TRACKER_STILL_LTE_INTERVAL_S`; System OFF powers down at once and reports only after motion or `MODE`.
 - **Still GNSS:** just before a due LTE cycle, on each new stop and then at most once per `CONFIG_TRACKER_STILL_GNSS_INTERVAL_S`. A confirmed takeoff ends the search and skips the LTE cycle.
 - **LTE cycle (still):** register, measure cells unless this cycle has a new GNSS fix, connect MQTTS, publish the cell report, then publish the backlog oldest first. Each fix is removed only after its QoS 1 `PUBACK`.
 - **`MODE` button:** one GNSS cycle without early stop, then one LTE cycle.
