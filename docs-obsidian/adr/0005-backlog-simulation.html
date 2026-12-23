@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADR 0005 — Offline Backlog Retention Simulation</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-alt: #162032;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  h1, h2, h3 { margin: 0 0 8px 0; font-weight: 600; }
+  h1 { font-size: 1.25rem; }
+  h2 { font-size: 1rem; color: #f8fafc; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+  .container { max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; }
+  .field label span.val { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"], select {
+    width: 100%;
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 0.85rem;
+  }
+  input[type="range"] { padding: 0; accent-color: var(--accent); }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    align-items: center;
+  }
+  button {
+    background: #273549;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #334155; border-color: #475569; }
+  button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+  button.warn { background: #065f46; border-color: #10b981; color: #ecfdf5; }
+  button.warn:hover { background: #047857; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; color: #fef2f2; }
+  button.danger:hover { background: #991b1b; }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 0.83rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: #1e293b;
+    border: 1px solid var(--border);
+  }
+  .badge.ok { background: rgba(52, 211, 153, 0.15); border-color: var(--green); color: var(--green); }
+  .badge.amber { background: rgba(251, 191, 36, 0.15); border-color: var(--amber); color: var(--amber); }
+  .badge.info { background: rgba(56, 189, 248, 0.15); border-color: var(--accent); color: var(--accent); }
+
+  .cards-4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .algo-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .algo-card.chosen { border-color: var(--green); box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card-head h3 { font-size: 0.92rem; margin: 0; }
+  canvas.route {
+    width: 100%;
+    height: 210px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    font-size: 0.77rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-box {
+    background: var(--panel-alt);
+    border: 1px solid #263347;
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+  .stat-box .k { color: var(--muted); display: block; font-size: 0.7rem; }
+  .stat-box .v { color: #f1f5f9; font-weight: 600; }
+
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 980px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+  .ram-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .slot {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 4px;
+    text-align: center;
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .slot.filled { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.5); }
+  .slot.oldest { border-color: var(--amber); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.35); }
+  .slot.newest { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35); }
+  .slot .idx { color: var(--muted); font-size: 0.65rem; display: block; }
+  .slot .seq { color: #f8fafc; font-weight: 700; }
+  .log-box {
+    margin-top: 10px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    height: 112px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    color: #cbd5e1;
+  }
+  .log-line { margin-bottom: 2px; }
+  .log-line.doubled { color: var(--amber); font-weight: 600; }
+  .log-line.flush { color: var(--accent); }
+  canvas.gaps {
+    width: 100%;
+    height: 260px;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="panel">
+    <h1>ADR 0005 — Offline Backlog Retention Simulation</h1>
+    <div class="subtitle">
+      Exact port of <code>tracker_backlog.c</code> (Adaptive Stride Sampling) compared against FIFO Ring Buffer, Logarithmic Stride Buckets, and Flat Active/Anchor Decimation Cascade. Runs 100% offline.
+    </div>
+
+    <div class="controls-grid">
+      <div class="field">
+        <label>RAM Capacity (C) <span class="val" id="capVal">40</span></label>
+        <input type="range" id="capSlider" min="8" max="80" step="1" value="40">
+      </div>
+      <div class="field">
+        <label>Target Outage Fixes (N) <span class="val" id="targetVal">160</span></label>
+        <input type="range" id="targetSlider" min="1" max="2000" step="1" value="160">
+      </div>
+      <div class="field">
+        <label>Fix Interval</label>
+        <select id="intervalSelect">
+          <option value="5" selected>5 min (gps_mqtt_tracker default)</option>
+          <option value="10">10 min (ADR 0009 period)</option>
+          <option value="30">30 min (low-rate fallback)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Synthetic Route</label>
+        <select id="routeSelect">
+          <option value="migration" selected>Wildlife Migration</option>
+          <option value="foraging">Foraging Loop</option>
+          <option value="walk">Correlated Random Walk</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Playback Speed <span class="val" id="speedVal">20 fixes/s</span></label>
+        <input type="range" id="speedSlider" min="1" max="120" step="1" value="20">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="playBtn">Play</button>
+      <button id="step1Btn">Step +1</button>
+      <button id="step10Btn">Step +10</button>
+      <button id="resetBtn">Reset</button>
+      <button id="newPathBtn">New Path</button>
+      <div class="sep"></div>
+      <span style="font-size:0.78rem;color:var(--muted)">Quick jump:</span>
+      <button data-jump="40">40 (Full)</button>
+      <button data-jump="41">41 (1st Double)</button>
+      <button data-jump="82">82 (2nd Double)</button>
+      <button data-jump="160">160</button>
+      <button data-jump="500">500</button>
+      <button data-jump="2000">2000</button>
+      <div class="sep"></div>
+      <button class="warn" id="flush1Btn">Flush 1 (PUBACK)</button>
+      <button class="danger" id="flushAllBtn">Flush All</button>
+    </div>
+
+    <div class="status-bar">
+      <span>Generated fixes: <strong id="elapsedFixes">0</strong> / <span id="targetDisplay">160</span></span>
+      <span>Outage duration: <strong id="outageDuration">0 min</strong></span>
+      <span>Adaptive stride: <span class="badge ok" id="strideBadge">stride = 1</span></span>
+      <span>Last event: <span class="badge info" id="eventBadge">IDLE</span></span>
+    </div>
+  </div>
+
+  <div class="cards-4" id="cardsContainer"></div>
+
+  <div class="bottom-grid">
+    <div class="panel">
+      <div class="card-head">
+        <h2>Adaptive Stride RAM Buffer (<code>entries[0..C-1]</code>)</h2>
+        <span class="badge ok" id="ramSummary">0 / 40 used | next_seq = 1</span>
+      </div>
+      <div class="subtitle" style="margin-bottom:4px;">
+        Amber border = oldest (<code>entries[0]</code>, flushed first on QoS 1 <code>PUBACK</code>). Blue border = newest stored.
+      </div>
+      <div class="ram-grid" id="ramGrid"></div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+
+    <div class="panel">
+      <div class="card-head">
+        <h2>Consecutive Inter-Point Gap (in fix steps)</h2>
+      </div>
+      <div class="subtitle" style="margin-bottom:6px;">
+        Flat horizontal line = uniform spacing across the entire outage (Adaptive Stride). Rising line = exponentially widening gaps (Log-Bucket).
+      </div>
+      <canvas class="gaps" id="gapCanvas" width="600" height="260"></canvas>
+      <div class="legend">
+        <span><span class="dot" style="background:#34d399"></span>Adaptive Stride (Chosen)</span>
+        <span><span class="dot" style="background:#f87171"></span>FIFO Ring Buffer</span>
+        <span><span class="dot" style="background:#38bdf8"></span>Log-Bucket</span>
+        <span><span class="dot" style="background:#fbbf24"></span>Cascade</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------------------
+  // 1. Exact port of tracker_backlog.c (Adaptive Stride Sampling)
+  // ---------------------------------------------------------------------------
+  class AdaptiveStrideBacklog {
+    constructor(capacity) {
+      this.capacity = capacity;
+      this.entries = [];
+      this.nextSeq = 1;
+      this.stride = 1;
+      this.lastEvent = "INIT";
+    }
+    add(fix) {
+      if (this.entries.length === 0) {
+        this.stride = 1;
+      }
+      const seq = this.nextSeq++;
+      if (seq % this.stride !== 0) {
+        this.lastEvent = `SKIP seq=${seq} (stride=${this.stride})`;
+        return false;
+      }
+      if (this.entries.length === this.capacity) {
+        this.stride *= 2;
+        this.entries = this.entries.filter((e) => e.seq % this.stride === 0);
+        if (seq % this.stride !== 0) {
+          this.lastEvent = `BACKLOG STRIDE DOUBLED -> ${this.stride} (retained ${this.entries.length}/${this.capacity})`;
+          return "doubled";
+        }
+      }
+      this.entries.push({ fix, seq });
+      this.lastEvent = `STORED seq=${seq} (${this.entries.length}/${this.capacity}, stride=${this.stride})`;
+      return true;
+    }
+    peekOldest() {
+      return this.entries.length > 0 ? this.entries[0] : null;
+    }
+    removeOldest() {
+      if (this.entries.length === 0) return null;
+      const removed = this.entries.shift();
+      this.lastEvent = `PUBACK removed seq=${removed.seq} (${this.entries.length}/${this.capacity} left)`;
+      return removed;
+    }
+    getRetained() {
+      return this.entries;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Baseline & Rejected Alternatives (ADR 0005)
+  // ---------------------------------------------------------------------------
+  class FifoRingBacklog {
+    constructor(capacity) {
+      this.capacity = capacity;
+      this.entries = [];
+      this.nextSeq = 1;
+    }
+    add(fix) {
+      const seq = this.nextSeq++;
+      if (this.entries.length >= this.capacity) {
+        this.entries.shift();
+      }
+      this.entries.push({ fix, seq });
+    }
+    removeOldest() {
+      return this.entries.shift() || null;
+    }
+    getRetained() {
+      return this.entries;
+    }
+  }
+
+  class LogBucketBacklog {
+    constructor(capacity) {
+      this.capacity = capacity;
+      this.buckets = new Array(capacity).fill(null);
+      this.nextSeq = 1;
+    }
+    add(fix) {
+      const seq = this.nextSeq++;
+      // Highest power of 2 dividing seq, capped to capacity - 1
+      let k = 0;
+      let v = seq;
+      while (v > 0 && (v & 1) === 0 && k < this.capacity - 1) {
+        k++;
+        v >>= 1;
+      }
+      this.buckets[k] = { fix, seq };
+    }
+    removeOldest() {
+      const list = this.getRetained();
+      if (list.length === 0) return null;
+      const oldest = list[0];
+      const idx = this.buckets.findIndex((b) => b && b.seq === oldest.seq);
+      if (idx !== -1) this.buckets[idx] = null;
+      return oldest;
+    }
+    getRetained() {
+      return this.buckets.filter(Boolean).sort((a, b) => a.seq - b.seq);
+    }
+  }
+
+  class CascadeBacklog {
+    constructor(capacity) {
+      this.capacity = capacity;
+      this.anchorCap = Math.max(2, Math.floor(capacity / 2));
+      this.activeCap = Math.max(2, capacity - this.anchorCap);
+      this.anchors = [];
+      this.active = [];
+      this.nextSeq = 1;
+    }
+    add(fix) {
+      const seq = this.nextSeq++;
+      if (this.active.length >= this.activeCap) {
+        // Keep every 2nd active item (the newer of each pair) and promote oldest dropped/first to anchors
+        const promoted = this.active[0];
+        const thinned = [];
+        for (let i = 1; i < this.active.length; i += 2) {
+          thinned.push(this.active[i]);
+        }
+        this.active = thinned;
+        if (this.anchors.length >= this.anchorCap) {
+          this.anchors.shift();
+        }
+        if (promoted) this.anchors.push(promoted);
+      }
+      this.active.push({ fix, seq });
+    }
+    removeOldest() {
+      if (this.anchors.length > 0) return this.anchors.shift();
+      if (this.active.length > 0) return this.active.shift();
+      return null;
+    }
+    getRetained() {
+      return [...this.anchors, ...this.active].sort((a, b) => a.seq - b.seq);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Synthetic Route Generator
+  // ---------------------------------------------------------------------------
+  function generateRoute(mode, count, seed) {
+    let s = seed >>> 0;
+    function rand() {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    }
+    const pts = [];
+    let x = 0, y = 0, angle = 0.4;
+    for (let i = 0; i < count; i++) {
+      const t = i / Math.max(1, count - 1);
+      if (mode === "migration") {
+        angle += (rand() - 0.5) * 0.45;
+        const driftX = 0.85 + 0.3 * Math.sin(t * Math.PI * 2);
+        const driftY = 0.35 * Math.cos(t * Math.PI * 3);
+        x += Math.cos(angle) * 0.6 + driftX;
+        y += Math.sin(angle) * 0.6 + driftY;
+      } else if (mode === "foraging") {
+        const loopAngle = t * Math.PI * 4;
+        x = Math.cos(loopAngle) * (10 + 4 * Math.sin(t * Math.PI * 6)) + (rand() - 0.5) * 1.1;
+        y = Math.sin(loopAngle) * (7 + 3 * Math.cos(t * Math.PI * 5)) + (rand() - 0.5) * 1.1;
+      } else {
+        angle += (rand() - 0.5) * 1.1;
+        const step = 0.6 + rand() * 0.8;
+        x += Math.cos(angle) * step;
+        y += Math.sin(angle) * step;
+      }
+      pts.push({ x, y });
+    }
+    return pts;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Simulation State & UI Wiring
+  // ---------------------------------------------------------------------------
+  const ALGOS = [
+    { key: "adaptive", name: "Adaptive Stride (Chosen)", badge: "ADR 0005 / tracker_backlog.c", color: "#34d399", chosen: true },
+    { key: "fifo", name: "FIFO Ring Buffer", badge: "Drop oldest", color: "#f87171", chosen: false },
+    { key: "log", name: "Logarithmic Stride Buckets", badge: "ADR 0005 Alt 2", color: "#38bdf8", chosen: false },
+    { key: "cascade", name: "Active/Anchor Cascade", badge: "ADR 0005 Alt 1", color: "#fbbf24", chosen: false },
+  ];
+
+  let state = {
+    capacity: 40,
+    target: 160,
+    intervalMin: 5,
+    routeMode: "migration",
+    seed: 4219,
+    speed: 20,
+    playing: false,
+    timer: null,
+    route: [],
+    step: 0,
+    models: {},
+    logs: [],
+  };
+
+  const els = {
+    capSlider: document.getElementById("capSlider"),
+    capVal: document.getElementById("capVal"),
+    targetSlider: document.getElementById("targetSlider"),
+    targetVal: document.getElementById("targetVal"),
+    targetDisplay: document.getElementById("targetDisplay"),
+    intervalSelect: document.getElementById("intervalSelect"),
+    routeSelect: document.getElementById("routeSelect"),
+    speedSlider: document.getElementById("speedSlider"),
+    speedVal: document.getElementById("speedVal"),
+    playBtn: document.getElementById("playBtn"),
+    step1Btn: document.getElementById("step1Btn"),
+    step10Btn: document.getElementById("step10Btn"),
+    resetBtn: document.getElementById("resetBtn"),
+    newPathBtn: document.getElementById("newPathBtn"),
+    flush1Btn: document.getElementById("flush1Btn"),
+    flushAllBtn: document.getElementById("flushAllBtn"),
+    elapsedFixes: document.getElementById("elapsedFixes"),
+    outageDuration: document.getElementById("outageDuration"),
+    strideBadge: document.getElementById("strideBadge"),
+    eventBadge: document.getElementById("eventBadge"),
+    cardsContainer: document.getElementById("cardsContainer"),
+    ramSummary: document.getElementById("ramSummary"),
+    ramGrid: document.getElementById("ramGrid"),
+    logBox: document.getElementById("logBox"),
+    gapCanvas: document.getElementById("gapCanvas"),
+  };
+
+  function buildCards() {
+    els.cardsContainer.innerHTML = "";
+    for (const a of ALGOS) {
+      const card = document.createElement("div");
+      card.className = "algo-card" + (a.chosen ? " chosen" : "");
+      card.innerHTML = `
+        <div class="card-head">
+          <h3>${a.name}</h3>
+          <span class="badge ${a.chosen ? "ok" : ""}">${a.badge}</span>
+        </div>
+        <canvas class="route" id="canvas-${a.key}" width="420" height="210"></canvas>
+        <div class="stats-grid" id="stats-${a.key}"></div>
+      `;
+      els.cardsContainer.appendChild(card);
+    }
+  }
+
+  function appendLog(msg, cls = "") {
+    state.logs.unshift({ msg, cls });
+    if (state.logs.length > 60) state.logs.pop();
+  }
+
+  function initSim() {
+    stopPlay();
+    state.route = generateRoute(state.routeMode, 2000, state.seed);
+    state.step = 0;
+    state.logs = [];
+    state.models = {
+      adaptive: new AdaptiveStrideBacklog(state.capacity),
+      fifo: new FifoRingBacklog(state.capacity),
+      log: new LogBucketBacklog(state.capacity),
+      cascade: new CascadeBacklog(state.capacity),
+    };
+    appendLog(`Initialized C=${state.capacity}, target=${state.target} fixes.`);
+    render();
+  }
+
+  function advanceOne() {
+    if (state.step >= state.target) {
+      stopPlay();
+      return false;
+    }
+    const fix = state.route[state.step];
+    state.step++;
+    const res = state.models.adaptive.add(fix);
+    state.models.fifo.add(fix);
+    state.models.log.add(fix);
+    state.models.cascade.add(fix);
+
+    if (res === "doubled") {
+      appendLog(`[fix #${state.step}] ${state.models.adaptive.lastEvent}`, "doubled");
+    } else if (res === true && (state.step <= 5 || state.models.adaptive.entries.length === state.capacity || state.step === state.target)) {
+      appendLog(`[fix #${state.step}] ${state.models.adaptive.lastEvent}`);
+    }
+    return true;
+  }
+
+  function jumpTo(targetN) {
+    stopPlay();
+    state.target = targetN;
+    els.targetSlider.value = String(targetN);
+    els.targetVal.textContent = String(targetN);
+    initSim();
+    for (let i = 0; i < targetN; i++) {
+      advanceOne();
+    }
+    render();
+  }
+
+  function flushOne() {
+    stopPlay();
+    const removed = state.models.adaptive.removeOldest();
+    state.models.fifo.removeOldest();
+    state.models.log.removeOldest();
+    state.models.cascade.removeOldest();
+    if (removed) {
+      appendLog(`[PUBACK] ${state.models.adaptive.lastEvent}`, "flush");
+      if (state.models.adaptive.entries.length === 0) {
+        appendLog(`[DRAINED] Backlog empty — next outage resets stride=1`, "flush");
+      }
+    }
+    render();
+  }
+
+  function flushAll() {
+    stopPlay();
+    let count = 0;
+    while (state.models.adaptive.entries.length > 0) {
+      state.models.adaptive.removeOldest();
+      state.models.fifo.removeOldest();
+      state.models.log.removeOldest();
+      state.models.cascade.removeOldest();
+      count++;
+    }
+    if (count > 0) {
+      appendLog(`[FLUSH ALL] Drained ${count} entries via QoS 1 PUBACK; next outage starts at stride=1`, "flush");
+    }
+    render();
+  }
+
+  function startPlay() {
+    if (state.playing) return;
+    if (state.step >= state.target) initSim();
+    state.playing = true;
+    els.playBtn.textContent = "Pause";
+    const intervalMs = Math.max(12, Math.round(1000 / state.speed));
+    state.timer = setInterval(() => {
+      const ok = advanceOne();
+      render();
+      if (!ok) stopPlay();
+    }, intervalMs);
+  }
+
+  function stopPlay() {
+    state.playing = false;
+    els.playBtn.textContent = "Play";
+    if (state.timer) {
+      clearInterval(state.timer);
+      state.timer = null;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Rendering
+  // ---------------------------------------------------------------------------
+  function formatDuration(totalMin) {
+    if (totalMin < 60) return `${totalMin} min`;
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h < 24) return `${h} h ${m} m`;
+    const d = Math.floor(h / 24);
+    return `${d} d ${h % 24} h`;
+  }
+
+  function computeMetrics(retained, totalSeen) {
+    if (retained.length === 0) {
+      return { count: 0, span: "—", pct: "0%", minGap: "—", maxGap: "—", gaps: [] };
+    }
+    const oldest = retained[0].seq;
+    const newest = retained[retained.length - 1].seq;
+    const spanLen = newest - oldest + 1;
+    const pct = totalSeen > 0 ? Math.round((spanLen / totalSeen) * 100) : 0;
+    const gaps = [];
+    for (let i = 1; i < retained.length; i++) {
+      gaps.push(retained[i].seq - retained[i - 1].seq);
+    }
+    const minGap = gaps.length ? Math.min(...gaps) : 0;
+    const maxGap = gaps.length ? Math.max(...gaps) : 0;
+    return {
+      count: retained.length,
+      span: `#${oldest}..#${newest}`,
+      pct: `${pct}%`,
+      minGap: gaps.length ? `${minGap}` : "—",
+      maxGap: gaps.length ? `${maxGap}` : "—",
+      gaps,
+    };
+  }
+
+  function drawRouteCanvas(canvas, allPts, retained, color) {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (allPts.length === 0) return;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of allPts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const pad = 16;
+    const spanX = Math.max(1e-6, maxX - minX);
+    const spanY = Math.max(1e-6, maxY - minY);
+    const scale = Math.min((w - 2 * pad) / spanX, (h - 2 * pad) / spanY);
+    const offX = (w - spanX * scale) / 2 - minX * scale;
+    const offY = (h - spanY * scale) / 2 - minY * scale;
+    const tx = (p) => p.x * scale + offX;
+    const ty = (p) => h - (p.y * scale + offY);
+
+    // True path (faint dashed)
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    allPts.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(tx(p), ty(p));
+      else ctx.lineTo(tx(p), ty(p));
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    if (retained.length === 0) return;
+
+    // Reconstructed polyline
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    retained.forEach((e, idx) => {
+      if (idx === 0) ctx.moveTo(tx(e.fix), ty(e.fix));
+      else ctx.lineTo(tx(e.fix), ty(e.fix));
+    });
+    ctx.stroke();
+
+    // Retained points
+    retained.forEach((e, idx) => {
+      const px = tx(e.fix);
+      const py = ty(e.fix);
+      ctx.beginPath();
+      ctx.arc(px, py, idx === 0 || idx === retained.length - 1 ? 4.2 : 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = idx === 0 ? "#fbbf24" : idx === retained.length - 1 ? "#ffffff" : color;
+      ctx.fill();
+    });
+  }
+
+  function drawGapChart(allMetrics) {
+    const canvas = els.gapCanvas;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 44, padR = 14, padT = 14, padB = 26;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    let maxGap = 4;
+    let maxLen = 1;
+    for (const a of ALGOS) {
+      const gaps = allMetrics[a.key].gaps;
+      if (gaps.length > maxLen) maxLen = gaps.length;
+      for (const g of gaps) if (g > maxGap) maxGap = g;
+    }
+
+    // Axes & grid
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.lineTo(padL + plotW, padT + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "right";
+    for (let i = 0; i <= 4; i++) {
+      const val = Math.round((maxGap * i) / 4);
+      const y = padT + plotH - (plotH * i) / 4;
+      ctx.fillText(String(val), padL - 6, y + 4);
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL + plotW, y);
+      ctx.stroke();
+    }
+    ctx.textAlign = "center";
+    ctx.fillText("Retained point index (oldest -> newest)", padL + plotW / 2, h - 6);
+
+    for (const a of ALGOS) {
+      const gaps = allMetrics[a.key].gaps;
+      if (gaps.length === 0) continue;
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = a.chosen ? 2.5 : 1.6;
+      ctx.beginPath();
+      gaps.forEach((g, idx) => {
+        const x = padL + (gaps.length === 1 ? plotW / 2 : (idx / (gaps.length - 1)) * plotW);
+        const y = padT + plotH - (g / maxGap) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+  }
+
+  function render() {
+    els.elapsedFixes.textContent = String(state.step);
+    els.targetDisplay.textContent = String(state.target);
+    els.outageDuration.textContent = formatDuration(state.step * state.intervalMin);
+    const ad = state.models.adaptive;
+    els.strideBadge.textContent = `stride = ${ad.stride}`;
+    els.eventBadge.textContent = ad.lastEvent;
+    els.eventBadge.className = "badge " + (ad.lastEvent.includes("DOUBLED") ? "amber" : "info");
+
+    const seenRoute = state.route.slice(0, state.step);
+    const allMetrics = {};
+
+    for (const a of ALGOS) {
+      const m = state.models[a.key];
+      const retained = m.getRetained();
+      const metrics = computeMetrics(retained, state.step);
+      allMetrics[a.key] = metrics;
+
+      const canvas = document.getElementById(`canvas-${a.key}`);
+      drawRouteCanvas(canvas, seenRoute, retained, a.color);
+
+      const statsEl = document.getElementById(`stats-${a.key}`);
+      statsEl.innerHTML = `
+        <div class="stat-box"><span class="k">Stored</span><span class="v">${metrics.count} / ${state.capacity}</span></div>
+        <div class="stat-box"><span class="k">Span (Coverage)</span><span class="v">${metrics.span} (${metrics.pct})</span></div>
+        <div class="stat-box"><span class="k">Min / Max Gap</span><span class="v">${metrics.minGap} / ${metrics.maxGap}</span></div>
+        <div class="stat-box"><span class="k">${a.key === "adaptive" ? "Current Stride" : "Oldest Age"}</span><span class="v">${a.key === "adaptive" ? ad.stride : (retained[0] ? `${state.step - retained[0].seq} fixes` : "—")}</span></div>
+      `;
+    }
+
+    // RAM grid
+    els.ramSummary.textContent = `${ad.entries.length} / ${state.capacity} used | next_seq = ${ad.nextSeq}`;
+    els.ramGrid.innerHTML = "";
+    for (let i = 0; i < state.capacity; i++) {
+      const slot = document.createElement("div");
+      const item = ad.entries[i];
+      let cls = "slot";
+      if (item) {
+        cls += " filled";
+        if (i === 0) cls += " oldest";
+        if (i === ad.entries.length - 1) cls += " newest";
+      }
+      slot.className = cls;
+      slot.innerHTML = `<span class="idx">[${i}]</span><span class="seq">${item ? `#${item.seq}` : "—"}</span>`;
+      els.ramGrid.appendChild(slot);
+    }
+
+    // Log box
+    els.logBox.innerHTML = state.logs
+      .map((l) => `<div class="log-line ${l.cls}">${l.msg}</div>`)
+      .join("");
+
+    drawGapChart(allMetrics);
+  }
+
+  // Event listeners
+  els.capSlider.addEventListener("input", (e) => {
+    state.capacity = Number(e.target.value);
+    els.capVal.textContent = String(state.capacity);
+    initSim();
+  });
+  els.targetSlider.addEventListener("input", (e) => {
+    state.target = Number(e.target.value);
+    els.targetVal.textContent = String(state.target);
+    els.targetDisplay.textContent = String(state.target);
+    if (state.step > state.target) initSim();
+    else render();
+  });
+  els.intervalSelect.addEventListener("change", (e) => {
+    state.intervalMin = Number(e.target.value);
+    render();
+  });
+  els.routeSelect.addEventListener("change", (e) => {
+    state.routeMode = e.target.value;
+    initSim();
+  });
+  els.speedSlider.addEventListener("input", (e) => {
+    state.speed = Number(e.target.value);
+    els.speedVal.textContent = `${state.speed} fixes/s`;
+    if (state.playing) {
+      stopPlay();
+      startPlay();
+    }
+  });
+  els.playBtn.addEventListener("click", () => (state.playing ? stopPlay() : startPlay()));
+  els.step1Btn.addEventListener("click", () => { stopPlay(); advanceOne(); render(); });
+  els.step10Btn.addEventListener("click", () => {
+    stopPlay();
+    for (let i = 0; i < 10; i++) if (!advanceOne()) break;
+    render();
+  });
+  els.resetBtn.addEventListener("click", initSim);
+  els.newPathBtn.addEventListener("click", () => {
+    state.seed = (state.seed * 73 + 19) % 100000;
+    initSim();
+  });
+  els.flush1Btn.addEventListener("click", flushOne);
+  els.flushAllBtn.addEventListener("click", flushAll);
+  document.querySelectorAll("button[data-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => jumpTo(Number(btn.dataset.jump)));
+  });
+
+  buildCards();
+  jumpTo(160);
+})();
+</script>
+</body>
+</html>

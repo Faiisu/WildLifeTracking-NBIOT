@@ -6,19 +6,18 @@
 
 ## Overview
 
-This repository contains the tracker firmware, a manual state-control power-testing harness, companion host monitoring tools, and Nordic Cellular IoT course exercises. No application is primary yet: apps directly under `myprojects/` are demo (alpha) firmware, and apps under `myprojects/experiments/` are experiments. One experiment ([`myprojects/experiments/gps_mqtt_tracker`](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md)) acquires GNSS fixes (`latitude`, `longitude`, `altitude`, `accuracy`, UTC `time`), buffers fixes in RAM across outages using **Adaptive Stride Sampling** ([ADR 0005](docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md)), and publishes JSON payloads over **LTE-M / NB-IoT** to an **MQTT broker over TLS** (port `8883`, QoS 1).
+This repository contains the tracker firmware, a manual state-control power-testing harness, companion host monitoring tools, and Nordic Cellular IoT course exercises. No application is primary yet: apps directly under `myprojects/` are demo (alpha) firmware, and apps under `myprojects/experiments/` are experiments. One experiment ([`myprojects/experiments/gps_mqtt_tracker`](docs-obsidian/firmware-and-software/gps-mqtt-tracker.md)) acquires single GNSS fixes (`latitude`, `longitude`, `altitude`, `accuracy`, UTC `time`), publishes unified JSON payloads over **LTE-M / NB-IoT** to an **MQTT broker over TLS** (port `8883`, QoS 1), shuts down the modem, and sleeps in **nRF9160 System OFF** between wake cycles.
 
-To reduce power consumption and avoid LTE/GNSS radio contention on shared-antenna hardware, the firmware uses a **GPS-first** sequence: GNSS acquires a fix while LTE is deactivated, then LTE activates to connect and drain the backlog over MQTT before entering **PSM** (or falling back to `LTE_LC_FUNC_MODE_DEACTIVATE_LTE` if PSM is unavailable or times out).
+To reduce power consumption and avoid LTE/GNSS radio contention on shared-antenna hardware, the firmware uses a **GPS-first** sequence: GNSS acquires a fix while LTE is deactivated, GNSS stops before LTE activates to upload over MQTT, and then the modem powers off before entering System OFF with a 60 s LIS2DH12 FIFO wake timer (and `MODE` button wake).
 
 ---
 
 ## Implemented Features (Code Ground Truth)
 
-* **GNSS Positioning (`tracker_gnss.c`)**: Configures `nrf_modem_gnss` for periodic fixes (`CONFIG_TRACKER_PERIODIC_INTERVAL=300`, `CONFIG_TRACKER_PERIODIC_TIMEOUT=300`), priority mode at startup, optional low-accuracy mode, and PVT/NMEA diagnostics over RTT (`CONFIG_TRACKER_GNSS_DIAGNOSTICS`, set to `y` in `config/tracker.conf`).
-* **GPS-First Radio Sequencing (`tracker_modem.c`)**: Deactivates LTE (`LTE_LC_FUNC_MODE_DEACTIVATE_LTE`) during GNSS acquisition and activates `LTE_LC_FUNC_MODE_NORMAL` only when fixes are ready to upload.
-* **PSM with Radio-Off Fallback (`tracker_modem.c`)**: Requests 3GPP Power Saving Mode (`TAU=300s`, `active_time=0s`, entry wait `60s`) and deactivates LTE as a fallback if PSM is not granted or times out. (`eDRX` is disabled via `CONFIG_LTE_LC_EDRX_MODULE=n`.)
-* **Outage Backlog (`tracker_backlog.c`)**: Retains up to `CONFIG_TRACKER_BACKLOG_CAPACITY` (default `40`) fixes in a static RAM array using adaptive stride sampling, evicting entries only after QoS 1 `PUBACK`.
-* **MQTT over TLS (`tracker_mqtt.c`)**: Provisions the local `credentials/ca-cert.pem` into modem security tag `24`, authenticates with optional username/password, uses `CONFIG_MQTT_CLIENT_ID` (`"WLTK01"` by default, or `nrf-<IMEI>` via `AT+CGSN` when empty), and formats JSON payloads with `snprintf`.
+* **GNSS Positioning (`tracker_gnss.c`)**: Configures `nrf_modem_gnss` for single-fix acquisition (`fix_interval = 0`, `CONFIG_TRACKER_PERIODIC_TIMEOUT=300`), priority mode at startup, optional low-accuracy mode, and optional PVT/NMEA diagnostics over RTT (`CONFIG_TRACKER_GNSS_DIAGNOSTICS=n` by default in `config/tracker.conf`).
+* **GPS-First Radio Sequencing (`tracker_modem.c`)**: Deactivates LTE (`LTE_LC_FUNC_MODE_DEACTIVATE_LTE`) during GNSS acquisition, stops and deactivates GNSS before activating `LTE_LC_FUNC_MODE_NORMAL` for upload, and shuts down the modem (`lte_lc_power_off()` + `nrf_modem_lib_shutdown()`) before System OFF.
+* **System OFF Wake Schedule (`tracker_power.c`)**: Suspends external flash (`W25Q32JV` Deep Power-Down) on boot and sleeps in nRF9160 System OFF (`sys_poweroff()`) for `CONFIG_TRACKER_PERIODIC_INTERVAL=60` s using balanced `<=32` s LIS2DH12 1 Hz FIFO watermark hops plus `MODE` (`sw0`, `P0.12`) immediate wake.
+* **MQTT over TLS (`tracker_mqtt.c`)**: Provisions the local `credentials/ca-cert.pem` into modem security tag `24`, authenticates with optional username/password, derives `nrf-<IMEI>` via `AT+CGSN` when `CONFIG_MQTT_CLIENT_ID` is empty, publishes to `test/nrf91/gps` (QoS 1 `PUBACK`), and formats unified JSON with `snprintf` and Newlib-Nano-safe 64-bit `uptime_ms`.
 * **8-State Manual Power Harness (`gps_mqtt_stateControl`)**: Button-stepped (`MODE` / `sw0`) test firmware isolating `GPS`, `FIX`, `LTE_NO_PSM`, `LTE_PSM`, `MQTT_CONNECT`, `MQTT_SENDING`, `MQTT_DISCONNECT`, and `LOW_POWER`.
 * **Companion Host Tools (`monitor-application/`)**:
   * [`gps_monitoring`](docs-obsidian/firmware-and-software/gps-monitoring.md): Node.js + Leaflet live MQTT map dashboard with SQLite storage (`locations.sqlite`) and optional PostgreSQL.
@@ -39,9 +38,9 @@ graph LR
     end
 
     subgraph Firmware ["Firmware Layer (gps_mqtt_tracker)"]
-        Main["main.c (6-state loop)"]
+        Main["main.c (System OFF cycle)"]
+        Power["tracker_power"]
         GNSS["tracker_gnss"]
-        Backlog["tracker_backlog"]
         Modem["tracker_modem"]
         MQTT["tracker_mqtt"]
     end
@@ -54,12 +53,11 @@ graph LR
     SIM --> nRF91
     ANT --> nRF91
 
+    Main --> Power
     Main --> GNSS
-    Main --> Backlog
     Main --> Modem
     Main --> MQTT
-    GNSS --> Backlog
-    Backlog --> MQTT
+    GNSS --> MQTT
     Modem --> MQTT
     MQTT --> Broker
 
@@ -118,7 +116,7 @@ See [GPS MQTT Tracker: build & local setup](docs-obsidian/firmware-and-software/
     ├── lte_mqtt_tracker/             # LTE cell-ID tracker
     ├── lte_vs_gnss_compare/          # Two-stage LTE vs GNSS power comparison
     ├── experiments/                  # Experiments; apps outside this folder are demo (alpha) firmware
-    │   ├── gps_mqtt_tracker/             # Periodic GNSS -> backlog -> MQTT/TLS tracker
+    │   ├── gps_mqtt_tracker/             # GNSS -> MQTT/TLS tracker (System OFF schedule)
     │   ├── gps_mqtt_stateControl/        # 8-state MODE-button power-testing harness
     │   ├── sleep_mode_psm/               # Sleep test: System ON idle + PSM
     │   ├── sleep_mode_sys_off/           # Sleep test: System OFF

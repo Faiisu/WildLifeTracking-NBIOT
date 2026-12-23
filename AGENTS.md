@@ -29,10 +29,12 @@ Kconfig ownership, build commands, and hardware-only verification boundaries.
 11. Build the changed app with an allowed slash-qualified board target and
    report which hardware/network behavior remains untested.
 
-Do not assume cJSON exists; the firmware builds JSON with `snprintf`. The main
-trackers (`gps_mqtt_tracker`, `gps_mqtt_stateControl`, `lte_mqtt_tracker`) do
-not use the LIS2DH12. Its any-motion interrupt is used only in test firmware such
-as `myprojects/experiments/accel_awake_test` and in the prototype `myprojects/experiments/lte_still_tracker`.
+Do not assume cJSON exists; the firmware builds JSON with `snprintf`.
+`gps_mqtt_stateControl` does not use the LIS2DH12. `gps_mqtt_tracker`,
+`lte_mqtt_tracker`, and `sleep_mode_sys_off` use its FIFO watermark over I2C as
+a System OFF wake timer; its any-motion interrupt is used only in test firmware
+such as `myprojects/experiments/accel_awake_test` and in the prototype
+`myprojects/experiments/lte_still_tracker`.
 
 ## Language
 

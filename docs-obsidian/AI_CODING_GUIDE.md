@@ -12,11 +12,14 @@ third-party dependency directory in this repository.
 
 > [!IMPORTANT]
 > Treat source code, `Kconfig`, and `prj.conf` as authoritative. Some top-level
-> prose describes planned features. The main trackers do not use the LIS2DH12.
-> The Zephyr `lis2dh` driver is enabled only in test and prototype firmware
-> (`accel_awake_test` and `lte_still_tracker`, which use its any-motion
-> interrupt; `sleep_mode_sys_off`, which uses its FIFO watermark as a System OFF
-> wake timer; and `sleep_mode_psm` and `lte_vs_gnss_compare`, which power it down).
+> prose describes planned features. `gps_mqtt_stateControl` does not use the
+> LIS2DH12. The Zephyr `lis2dh` driver is enabled only in test and prototype
+> firmware (`accel_awake_test` and `lte_still_tracker`, which use its any-motion
+> interrupt; `sleep_mode_sys_off`, which also configures its FIFO watermark over
+> I2C as a System OFF wake timer; and `sleep_mode_psm` and `lte_vs_gnss_compare`,
+> which power it down). `gps_mqtt_tracker` and `lte_mqtt_tracker` drive the
+> LIS2DH12 directly over I2C (without the Zephyr `lis2dh` driver) as a multi-hop
+> System OFF wake timer.
 > There is no cJSON library in the code. JSON is built with `snprintf`.
 
 ## 1. Repository map
@@ -100,8 +103,9 @@ Register one module per C file and prefer `LOG_*` over `printf`/`printk`.
 Do not include secrets, PSKs, passwords, or complete certificates in logs.
 `release.conf` deliberately disables logging, console, assertions, and thread
 names: for the Lesson 8 release build, and as the power-measurement overlay of
-`accel_awake_test`, `lte_still_tracker`, `lte_vs_gnss_compare`,
-`sleep_mode_psm`, and `sleep_mode_sys_off` (`-DEXTRA_CONF_FILE=release.conf`).
+`accel_awake_test`, `gps_mqtt_tracker`, `lte_mqtt_tracker`, `lte_still_tracker`,
+`lte_vs_gnss_compare`, `sleep_mode_psm`, and `sleep_mode_sys_off`
+(`-DEXTRA_CONF_FILE=release.conf`).
 
 ### 3.3 Nordic DK buttons and LEDs
 
@@ -441,9 +445,11 @@ After editing:
   and `credentials/ca-cert.pem` files for deployment to a private/TLS broker.
 - The tracker manually formats JSON with `snprintf`; there is no cJSON or
   other JSON parser/serializer library in the checked-in tracker code.
-- Neither `gps_mqtt_tracker` nor `gps_mqtt_stateControl` integrates an
-  accelerometer driver yet, although the SparkFun/Circuit Dojo board devicetrees
-  define `lis2dh` (`accel0`) and standalone samples exist in `samples/`.
+- Neither `gps_mqtt_tracker` nor `gps_mqtt_stateControl` enables the Zephyr
+  `lis2dh` sensor driver or motion-triggered wake-up (`gps_mqtt_tracker` drives
+  the LIS2DH12 directly over I2C only as a FIFO watermark System OFF wake
+  timer), although the SparkFun/Circuit Dojo board devicetrees define `lis2dh`
+  (`accel0`) and standalone samples exist in `samples/`.
 - Remote course brokers and CoAP endpoints are external dependencies and may not
   always be reachable.
 - Hardware and carrier behavior cannot be fully validated by a build-only test.

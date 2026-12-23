@@ -1,7 +1,7 @@
 {
 	"nodes":[
 		{"id":"d0c1b1a0c73a8499","type":"text","text":"- [x] LTE","x":160,"y":-238,"width":125,"height":58},
-		{"id":"67841a48aaf30e86","type":"text","text":"# NRF9160 board\n- [x] useable firmware\n- [x] power monitoring system\n- [ ] deep sleep function test","x":-240,"y":-260,"width":310,"height":220},
+		{"id":"67841a48aaf30e86","type":"text","text":"# NRF9160 board\n- [x] useable firmware\n- [x] power monitoring system\n- [x] deep sleep function test","x":-240,"y":-260,"width":310,"height":220},
 		{"id":"3f42d793b5fb2531","type":"text","text":"J5","x":-240,"y":-90,"width":80,"height":50},
 		{"id":"d0b3976dfd6817e3","type":"text","text":"- [ ] Charger board CN3791","x":-540,"y":-180,"width":180,"height":58},
 		{"id":"fef0ba898a498090","type":"text","text":"- [ ] LiPo Battery 3.7V with PCM/BMS","x":-680,"y":-352,"width":280,"height":58},

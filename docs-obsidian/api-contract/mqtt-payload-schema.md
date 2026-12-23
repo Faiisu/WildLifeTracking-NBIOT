@@ -16,10 +16,10 @@ This document defines the unified JSON payload standard shared by **LTE Cell-ID*
 
 | App | When `uptime_ms` is taken |
 | :--- | :--- |
-| `gps_mqtt_tracker` | When a valid GNSS PVT fix is converted, just before it is buffered. |
+| `gps_mqtt_tracker` | When a valid GNSS PVT fix is acquired. Every cycle starts from a System OFF cold boot. |
 | `gps_accel_tracker` | GNSS fix: when the fix is acquired. Cell report: when the cell measurement result arrives. |
 | `gps_mqtt_stateControl` | When the app enters the `FIX` state, with or without a fix. |
-| `lte_mqtt_tracker`, `sleep_mode_psm`, `sleep_mode_sys_off` | When the neighbour cell measurement result arrives. In `sleep_mode_sys_off` every cycle starts from a cold boot. |
+| `lte_mqtt_tracker`, `sleep_mode_psm`, `sleep_mode_sys_off` | When the neighbour cell measurement result arrives. In `lte_mqtt_tracker` and `sleep_mode_sys_off` every cycle starts from a cold boot. |
 | `lte_vs_gnss_compare` | LTE publishes: when the cell measurement result arrives. GNSS-only publishes: when the payload is formatted, just before publishing (not the fix time; use `gnss.time` for that). |
 | `lte_still_tracker` | The same as `lte_vs_gnss_compare`. A GNSS fix sent later from the RAM backlog gets the uptime of that later publish. |
 
@@ -139,4 +139,4 @@ The schema and `gps_monitoring` accept this form, but no firmware publishes it t
   - [`myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c`](../../myprojects/lte_vs_gnss_compare/src/tracker_mqtt.c) (`source: "lte"` from stage 1, `"gnss"` from stage 2; the formatter can emit `"hybrid"`, but `main.c` passes only one of `gnss` and `lte` per call)
   - [`myprojects/gps_accel_tracker/src/tracker_mqtt.c`](../../myprojects/gps_accel_tracker/src/tracker_mqtt.c) (`source: "gnss"` for stored fixes, `"lte"` for cell reports while still; one of the two per message)
 - **Software (MQTT subscriber & map UI):**
-  - [`myprojects/monitor-application/gps_monitoring/server.js`](../../myprojects/monitor-application/gps_monitoring/server.js) & [`cell-geolocation.js`](../../myprojects/monitor-application/gps_monitoring/cell-geolocation.js) (supports unified `gnss`/`lte`/`hybrid` + backward-compatible legacy flat payloads)
+  - [`myprojects/monitor-application/gps_monitoring/server.js`](../../myprojects/monitor-application/gps_monitoring/server.js), [`src/payload.js`](../../myprojects/monitor-application/gps_monitoring/src/payload.js), & [`src/cell-geolocation.js`](../../myprojects/monitor-application/gps_monitoring/src/cell-geolocation.js) (supports unified `gnss`/`lte`/`hybrid` + backward-compatible legacy flat payloads)

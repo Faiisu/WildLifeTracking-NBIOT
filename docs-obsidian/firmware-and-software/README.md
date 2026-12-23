@@ -2,7 +2,7 @@
 title: Firmware and Software Catalog
 tags: [firmware, software, index, myprojects, nrf9160]
 category: firmware-and-software
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 # Firmware and Software (`myprojects/`)
@@ -15,10 +15,10 @@ All apps build with `--sysbuild` for `sparkfun_thing_plus/nrf9160/ns`; every app
 
 | Application | Note | Positioning | Sleep / Wake Policy | Backlog |
 | :--- | :--- | :--- | :--- | :---: |
-| `gps_mqtt_tracker` | [[firmware-and-software/gps-mqtt-tracker\|GPS MQTT Tracker]] | GNSS (GPS-first) | PSM + fallback `DEACTIVATE_LTE` | RAM (40) |
+| `gps_mqtt_tracker` | [[firmware-and-software/gps-mqtt-tracker\|GPS MQTT Tracker]] | GNSS (GPS-first) | `sys_poweroff()` every 60 s via LIS2DH12 FIFO hops + `MODE` wake | None |
 | `gps_accel_tracker` | [[firmware-and-software/gps-accel-tracker\|GPS Accelerometer MQTT Tracker]] | GNSS while moving; GNSS with LTE cell fallback while still | LIS2DH12 motion classifier (`tracker_sleep_idle.c` / `tracker_sleep_sysoff.c`) | RAM / NVS (40, ADR 0005) |
 | `gps_mqtt_stateControl` | [[firmware-and-software/gps-mqtt-state-control\|GPS MQTT State Control]] | GNSS | Manual `MODE` 8-state stepping | Single |
-| `lte_mqtt_tracker` | [[firmware-and-software/lte-mqtt-tracker\|LTE Cell MQTT Tracker]] | LTE Cell-ID | Periodic `k_sleep` + PSM | RAM (40) |
+| `lte_mqtt_tracker` | [[firmware-and-software/lte-mqtt-tracker\|LTE Cell MQTT Tracker]] | LTE Cell-ID | `sys_poweroff()` every 60 s via LIS2DH12 FIFO hops + `MODE` wake | None |
 | `lte_vs_gnss_compare` | [[firmware-and-software/lte-vs-gnss-compare\|LTE vs GNSS Compare]] | Stage 1 LTE + Stage 2 GNSS | Instant `MODE` abort → Sleep → `MODE` next stage | Single |
 | `sleep_mode_psm` | [[firmware-and-software/sleep-mode-psm\|Sleep Mode 1 (PSM)]] | LTE Cell-ID | System ON Idle + PSM/fallback (30 s timer or `MODE`) | Single |
 | `sleep_mode_sys_off` | [[firmware-and-software/sleep-mode-sys-off\|Sleep Mode 2 (System OFF)]] | Default: none (power cycle test). Optional: LTE Cell-ID | Default: 10 s CPU busy → 10 s `sys_poweroff()`, woken by the LIS2DH12 FIFO watermark. LTE flow: `MODE` cold-boot wake | None |
@@ -46,13 +46,13 @@ flowchart LR
     end
 
     JSON -->|"MQTTS :8883 (QoS 1, topic per app)"| Broker["HiveMQ Cloud"]
-    Broker -->|"Subscribe (default topic test/nrf91)"| Mon["gps_monitoring (Node.js)"]
+    Broker -->|"Subscribe (default topic test/nrf91/#)"| Mon["gps_monitoring (Node.js)"]
     Mon -->|"If gnss == null && lte != null"| Geo["Cell Geolocation API"]
     Geo -->|"lat, lon, acc"| Mon
     Mon -->|"SQLite + SSE /api/events"| UI["Leaflet Map Dashboard"]
 ```
 
-Publish topics differ per app, and the default `gps_monitoring` subscription does not cover all of them. See the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]].
+Publish topics per app and the default `gps_monitoring` wildcard subscription are documented in the [[api-contract/README#1. MQTT Transport & Payload Contract|API Contract]].
 
 ## 4. Build & J-Link RTT Quick Reference
 

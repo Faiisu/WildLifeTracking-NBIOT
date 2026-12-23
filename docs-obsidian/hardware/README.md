@@ -2,7 +2,7 @@
 title: Hardware Specification
 tags: [hardware, index, sparkfun-nrf9160, power]
 category: hardware
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 # Hardware Specification
@@ -41,7 +41,7 @@ Hardware architecture, on-board ICs, power-latch behavior, deep-sleep hardware b
 - [[hardware/solar-panel-shortlist|Solar Panel Shortlist & Constraints]]
 - [[hardware/tracker-mass-constraint|Tracker Mass Constraint (≤ 240 g)]]
 - [[hardware/enclosure|3D-Printed Enclosure]] *(CAD only, not printed)*
-- `power-consumption.xlsx` — Power consumption workbook
+- [power-consumption.xlsx](power-consumption.xlsx) — Interactive GNSS/LTE duty-cycle energy and solar sun-hours calculator (defaults from [[experiments/0006-lte-vs-gnss-and-sleep-power/README|Experiment 0006]] and [[experiments/0008-solar-energy-budget-schedule/README|Experiment 0008]])
 
 ---
 Back to [[README|Documentation Hub]]
