@@ -66,6 +66,43 @@ static int append_fmt(char *buf, size_t cap, size_t *pos, const char *fmt, ...)
 	return 0;
 }
 
+static int append_int64(char *buf, size_t cap, size_t *pos, int64_t value)
+{
+	char digits[21];
+	size_t len = 0;
+	uint64_t mag;
+
+	if (*pos >= cap) {
+		return -EMSGSIZE;
+	}
+
+	if (value < 0) {
+		int err = append_fmt(buf, cap, pos, "-");
+
+		if (err != 0) {
+			return err;
+		}
+		mag = (uint64_t)(-(value + 1)) + 1U;
+	} else {
+		mag = (uint64_t)value;
+	}
+
+	do {
+		digits[len++] = (char)('0' + (mag % 10U));
+		mag /= 10U;
+	} while (mag > 0U);
+
+	if (len >= cap - *pos) {
+		return -EMSGSIZE;
+	}
+
+	while (len > 0U) {
+		buf[(*pos)++] = digits[--len];
+	}
+	buf[*pos] = '\0';
+	return 0;
+}
+
 static int append_optional_int16(char *buf, size_t cap, size_t *pos,
 	int16_t value, int16_t invalid_sentinel)
 {
@@ -82,10 +119,20 @@ static int format_cell_report_json(const struct tracker_cell_report *report,
 	int err;
 
 	err = append_fmt(buf, cap, &pos,
-		"{\"device_id\":\"%s\",\"uptime_ms\":%lld,"
-		"\"source\":\"lte\",\"gnss\":null,\"lte\":{"
+		"{\"device_id\":\"%s\",\"uptime_ms\":", client_id_buf);
+	if (err != 0) {
+		return err;
+	}
+
+	/* Format 64-bit uptime without %lld because Newlib Nano drops %lld. */
+	err = append_int64(buf, cap, &pos, report->uptime_ms);
+	if (err != 0) {
+		return err;
+	}
+
+	err = append_fmt(buf, cap, &pos,
+		",\"source\":\"lte\",\"gnss\":null,\"lte\":{"
 		"\"mcc\":%d,\"mnc\":%d,\"tac\":",
-		client_id_buf, (long long)report->uptime_ms,
 		report->mcc, report->mnc);
 	if (err != 0) {
 		return err;

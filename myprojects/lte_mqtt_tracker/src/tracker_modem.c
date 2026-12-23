@@ -141,12 +141,6 @@ static void lte_event_handler(const struct lte_lc_evt *const evt)
 			atomic_clear(&lte_registered);
 		}
 		break;
-	case LTE_LC_EVT_PSM_UPDATE:
-		tracker_status_set((evt->psm_cfg.tau >= 0 && evt->psm_cfg.active_time >= 0) ?
-			"MODEM PSM GRANTED" : "MODEM PSM NOT GRANTED");
-		LOG_INF("PSM update: TAU=%d s, active time=%d s",
-			evt->psm_cfg.tau, evt->psm_cfg.active_time);
-		break;
 	case LTE_LC_EVT_RRC_UPDATE:
 		LOG_INF("RRC mode: %s", evt->rrc_mode == LTE_LC_RRC_MODE_CONNECTED ?
 			"connected" : "idle");
@@ -156,18 +150,6 @@ static void lte_event_handler(const struct lte_lc_evt *const evt)
 		break;
 	case LTE_LC_EVT_NEIGHBOR_CELL_MEAS:
 		handle_neighbor_cell_meas(&evt->cells_info);
-		break;
-	case LTE_LC_EVT_MODEM_SLEEP_ENTER:
-		if (evt->modem_sleep.type == LTE_LC_MODEM_SLEEP_PSM) {
-			tracker_status_set("MODEM SLEEP PSM");
-			LOG_INF("Modem entered PSM for %lld ms", evt->modem_sleep.time);
-		}
-		break;
-	case LTE_LC_EVT_MODEM_SLEEP_EXIT:
-		if (evt->modem_sleep.type == LTE_LC_MODEM_SLEEP_PSM) {
-			tracker_status_set("MODEM WAKE PSM");
-			LOG_INF("Modem exited PSM");
-		}
 		break;
 	default:
 		break;
@@ -187,18 +169,6 @@ int tracker_modem_init(void)
 	}
 
 	lte_lc_register_handler(lte_event_handler);
-
-	err = lte_lc_psm_param_set_seconds(CONFIG_TRACKER_PSM_PERIODIC_TAU_SECONDS,
-		CONFIG_TRACKER_PSM_ACTIVE_TIME_SECONDS);
-	if (err != 0) {
-		LOG_ERR("Failed to configure PSM parameters: %d", err);
-		return err;
-	}
-
-	err = lte_lc_psm_req(true);
-	if (err != 0) {
-		LOG_WRN("Failed to request PSM: %d", err);
-	}
 
 	tracker_status_set("MODEM READY");
 	return 0;
@@ -233,20 +203,24 @@ int tracker_modem_connect(k_timeout_t timeout)
 	return 0;
 }
 
-/* Stop searching for a network and power down the LTE radio until the next connect. */
-int tracker_modem_deactivate(void)
+/* Power off the LTE modem and shut down nrf_modem_lib before System OFF. */
+void tracker_modem_shutdown(void)
 {
-	int err;
+	int err = lte_lc_power_off();
 
-	err = lte_lc_func_mode_set(LTE_LC_FUNC_MODE_DEACTIVATE_LTE);
 	if (err != 0) {
-		LOG_ERR("Failed to deactivate LTE: %d", err);
-		return err;
+		LOG_WRN("lte_lc_power_off failed: %d", err);
 	}
 
 	atomic_clear(&lte_registered);
-	tracker_status_set("LTE DEACTIVATED");
-	return 0;
+
+	err = nrf_modem_lib_shutdown();
+	if (err != 0) {
+		LOG_WRN("nrf_modem_lib_shutdown failed: %d", err);
+	} else {
+		tracker_status_set("MODEM SHUTDOWN");
+		LOG_INF("Modem cleanly powered off and shut down");
+	}
 }
 
 int tracker_modem_measure_cells(struct tracker_cell_report *out, k_timeout_t timeout)

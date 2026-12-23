@@ -5,7 +5,7 @@
 
 #include <zephyr/kernel.h>
 
-#include "tracker_backlog.h"
+#include "tracker_cell.h"
 
 int tracker_mqtt_init(void);
 int tracker_mqtt_connect(k_timeout_t timeout);

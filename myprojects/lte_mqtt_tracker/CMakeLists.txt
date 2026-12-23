@@ -43,7 +43,7 @@ endif()
 target_sources(app PRIVATE
   src/main.c
   src/tracker_status.c
-  src/tracker_backlog.c
+  src/tracker_power.c
   src/tracker_modem.c
   src/tracker_mqtt.c
   src/tracker_ui.c

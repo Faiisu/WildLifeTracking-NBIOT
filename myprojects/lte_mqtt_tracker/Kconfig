@@ -68,35 +68,46 @@ config MQTT_BROKER_PASSWORD
 	  credentials in the ignored config/mqtt-credentials.conf overlay.
 
 config TRACKER_PERIODIC_INTERVAL
-	int "Periodic LTE Cell Measurement Interval (seconds)"
-	range 10 65535
-	default 300
+	int "System OFF sleep interval between LTE/MQTT cycles (seconds)"
+	range 2 65535
+	default 60
 	help
-	  Sleep interval in seconds between LTE cell measurement and upload cycles.
+	  Target time in seconds to stay in nRF9160 System OFF between LTE cell
+	  measurement and MQTT upload cycles. Intervals longer than the 32 s
+	  LIS2DH12 FIFO limit are split into <=32 s System OFF hops without
+	  initializing the modem on intermediate wakes.
+
+config TRACKER_BUTTON_WAKEUP
+	bool "Allow sw0 (MODE button) to wake from System OFF"
+	default y
+	depends on GPIO
+	help
+	  Arms sw0 (P0.12) with GPIO_INT_LEVEL_ACTIVE so pressing MODE wakes the
+	  nRF9160 immediately from System OFF and runs an LTE/MQTT cycle.
 
 config TRACKER_LTE_CONNECT_MAX_ATTEMPTS
 	int "Maximum LTE registration attempts per cycle"
 	range 1 100
-	default 5
+	default 1
 	help
-	  Number of times the tracker waits for LTE registration in one cycle. When
-	  every attempt times out, LTE is deactivated and the tracker sleeps until the
-	  next periodic cycle instead of searching indefinitely.
+	  Number of times the tracker waits for LTE registration in one wake
+	  cycle. When every attempt times out, the modem is powered off and the
+	  tracker enters System OFF until the next wake cycle.
 
 config TRACKER_LTE_CONNECT_TIMEOUT
 	int "Timeout for each LTE registration attempt (seconds)"
 	range 5 600
-	default 60
+	default 30
 	help
 	  Maximum time in seconds to wait for network registration in one attempt.
 
 config TRACKER_CELL_MEAS_TIMEOUT
 	int "LTE Neighbor Cell Measurement Timeout (seconds)"
 	range 5 300
-	default 60
+	default 30
 	help
 	  Maximum time in seconds to wait for LTE_LC_EVT_NEIGHBOR_CELL_MEAS before
-	  cancelling the measurement and falling back to low power.
+	  cancelling the measurement and entering System OFF.
 
 config TRACKER_MAX_NEIGHBOR_CELLS
 	int "Maximum neighbor cells stored per report"
@@ -105,32 +116,6 @@ config TRACKER_MAX_NEIGHBOR_CELLS
 	help
 	  Maximum number of neighbor cells retained in each struct tracker_cell_report
 	  and included in the published JSON payload.
-
-config TRACKER_PSM_PERIODIC_TAU_SECONDS
-	int "Requested PSM periodic TAU (seconds)"
-	range 0 1152000
-	default 28800
-	help
-	  Requested interval between periodic tracking area updates while the
-	  modem is in Power Saving Mode. The network may grant a different value.
-
-config TRACKER_PSM_ACTIVE_TIME_SECONDS
-	int "Requested PSM active time (seconds)"
-	range 0 11160
-	default 0
-	help
-	  Requested paging time after LTE activity before entering PSM. Use zero
-	  for an uplink-only tracker that does not need to receive downlink data.
-
-config TRACKER_BACKLOG_CAPACITY
-	int "Un-sent cell report backlog capacity"
-	range 1 200
-	default 40
-	help
-	  Maximum number of LTE cell reports retained in RAM while MQTT connect or
-	  publish is failing. Stored in a static array in RAM (lost on reboot).
-	  Once full, adaptive stride sampling keeps retained reports evenly spread
-	  across the outage.
 
 config STARTUP_LED
 	bool "Show tracker states with board LED blink groups"
