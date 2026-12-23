@@ -1,9 +1,9 @@
 {
-  "name": "gos-monitoring",
-  "version": "1.0.0",
+  "name": "gps-monitoring",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Live MQTT asset-location monitoring dashboard",
+  "description": "Live multi-device MQTT GNSS and LTE cell-location monitoring dashboard",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",

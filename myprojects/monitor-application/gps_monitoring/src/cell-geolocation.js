@@ -2,181 +2,29 @@ import { createReadStream, mkdirSync, statSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
+import {
+  CELL_GEO_PROVIDERS,
+  DEFAULT_CELL_GEO_CONFIG,
+  DEFAULT_CELL_GEO_ENDPOINTS,
+  envCellGeoConfig,
+  publicCellGeoConfig,
+  validateCellGeoConfig,
+} from "./config.js";
+import { generateRecordId, isCellReportPayload, validateCellReport } from "./payload.js";
 
-export const CELL_GEO_PROVIDERS = Object.freeze([
-  "none",
-  "unwiredlabs",
-  "google",
-  "nrfcloud",
-  "opencellid_local",
-]);
-
-export const DEFAULT_CELL_GEO_ENDPOINTS = Object.freeze({
-  unwiredlabs: "https://us1.unwiredlabs.com/v2/process.php",
-  google: "https://www.googleapis.com/geolocation/v1/geolocate",
-  nrfcloud: "https://api.nrfcloud.com/v1/location/ground-fix",
-});
-
-export const DEFAULT_CELL_GEO_CONFIG = Object.freeze({
-  provider: "none",
-  apiKey: "",
-  endpoint: "",
-  localDbPath: "",
-});
+export {
+  CELL_GEO_PROVIDERS,
+  DEFAULT_CELL_GEO_CONFIG,
+  DEFAULT_CELL_GEO_ENDPOINTS,
+  envCellGeoConfig,
+  isCellReportPayload,
+  publicCellGeoConfig,
+  validateCellGeoConfig,
+  validateCellReport,
+};
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
-
-export function envCellGeoConfig() {
-  const provider = String(process.env.CELL_GEO_PROVIDER || "").trim().toLowerCase();
-  if (!provider) return { ...DEFAULT_CELL_GEO_CONFIG };
-  return {
-    provider,
-    apiKey: String(process.env.CELL_GEO_API_KEY || ""),
-    endpoint: String(process.env.CELL_GEO_ENDPOINT || "").trim(),
-    localDbPath: String(process.env.CELL_GEO_DB_PATH || "").trim(),
-  };
-}
-
-export function validateCellGeoConfig(input, previous = DEFAULT_CELL_GEO_CONFIG) {
-  if (!input || Array.isArray(input) || typeof input !== "object") {
-    return { ...DEFAULT_CELL_GEO_CONFIG };
-  }
-
-  const rawProvider = input.cellGeoProvider ?? input.provider ?? "none";
-  const provider = String(rawProvider || "none").trim().toLowerCase();
-  if (!CELL_GEO_PROVIDERS.includes(provider)) {
-    throw new Error(`Cell geolocation provider must be one of: ${CELL_GEO_PROVIDERS.join(", ")}`);
-  }
-
-  const endpoint = String(input.cellGeoEndpoint ?? input.endpoint ?? "").trim();
-  if (endpoint) {
-    let parsed;
-    try {
-      parsed = new URL(endpoint);
-    } catch {
-      throw new Error("Cell geolocation endpoint must be a valid http or https URL");
-    }
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error("Cell geolocation endpoint must use http or https");
-    }
-  }
-
-  const localDbPath = String(input.cellGeoLocalDbPath ?? input.localDbPath ?? "").trim();
-  if (localDbPath.length > 1024 || localDbPath.includes("\0")) {
-    throw new Error("Local OpenCellID path is invalid");
-  }
-
-  let apiKey = previous?.apiKey || "";
-  if (input.clearCellGeoApiKey === true) apiKey = "";
-  const incomingKey = input.cellGeoApiKey ?? input.apiKey;
-  if (typeof incomingKey === "string" && incomingKey.length > 0) {
-    apiKey = incomingKey.trim();
-  }
-  if (apiKey.length > 2048) {
-    throw new Error("Cell geolocation API key is too long");
-  }
-
-  if (["unwiredlabs", "google", "nrfcloud"].includes(provider) && !apiKey) {
-    throw new Error(`An API key / token is required for ${provider}`);
-  }
-  if (provider === "opencellid_local" && !localDbPath) {
-    throw new Error("A local CSV or SQLite file path is required for opencellid_local");
-  }
-
-  return { provider, apiKey, endpoint, localDbPath };
-}
-
-export function publicCellGeoConfig(config) {
-  const { apiKey: _apiKey, ...safe } = config;
-  return {
-    ...safe,
-    enabled: config.provider !== "none",
-    apiKeySet: Boolean(config.apiKey),
-  };
-}
-
-function hasServingCellFields(value) {
-  return Boolean(
-    value
-    && !Array.isArray(value)
-    && typeof value === "object"
-    && value.lat === undefined
-    && value.mcc !== undefined
-    && value.mnc !== undefined
-    && value.cid !== undefined,
-  );
-}
-
-export function isCellReportPayload(value) {
-  if (!value || Array.isArray(value) || typeof value !== "object") return false;
-  if (Object.hasOwn(value, "gnss") || Object.hasOwn(value, "lte")) {
-    return value.gnss == null && hasServingCellFields(value.lte);
-  }
-  return hasServingCellFields(value);
-}
-
-function optionalInt(value, min, max, label) {
-  if (value === null || value === undefined) return null;
-  const num = Number(value);
-  if (!Number.isInteger(num) || num < min || num > max) {
-    throw new Error(`${label} must be an integer from ${min} to ${max}`);
-  }
-  return num;
-}
-
-function optionalNumber(value, label) {
-  if (value === null || value === undefined) return null;
-  const num = Number(value);
-  if (!Number.isFinite(num)) {
-    throw new Error(`${label} must be a finite number`);
-  }
-  return num;
-}
-
-export function validateCellReport(value) {
-  if (!value || Array.isArray(value) || typeof value !== "object") {
-    throw new Error("Cell report must be a JSON object");
-  }
-
-  const target = (
-    value.mcc === undefined
-    && value.lte
-    && !Array.isArray(value.lte)
-    && typeof value.lte === "object"
-  ) ? value.lte : value;
-
-  const mcc = optionalInt(target.mcc, 100, 999, "mcc");
-  const mnc = optionalInt(target.mnc, 0, 999, "mnc");
-  const cid = optionalInt(target.cid, 0, 268_435_455, "cid");
-  if (mcc === null) throw new Error("mcc is required");
-  if (mnc === null) throw new Error("mnc is required");
-  if (cid === null) throw new Error("cid is required");
-
-  const tac = optionalInt(target.tac, 0, 65_535, "tac");
-  const earfcn = optionalInt(target.earfcn, 0, 262_143, "earfcn");
-  const pci = optionalInt(target.pci, 0, 503, "pci");
-  const rsrp = optionalNumber(target.rsrp, "rsrp");
-  const rsrq = optionalNumber(target.rsrq, "rsrq");
-
-  const ncells = [];
-  if (Array.isArray(target.ncells)) {
-    for (const entry of target.ncells) {
-      if (!entry || typeof entry !== "object") continue;
-      const nc = {
-        earfcn: optionalInt(entry.earfcn, 0, 262_143, "ncell.earfcn"),
-        pci: optionalInt(entry.pci, 0, 503, "ncell.pci"),
-        rsrp: optionalNumber(entry.rsrp, "ncell.rsrp"),
-        rsrq: optionalNumber(entry.rsrq, "ncell.rsrq"),
-        cid: optionalInt(entry.cid, 0, 268_435_455, "ncell.cid"),
-        tac: optionalInt(entry.tac, 0, 65_535, "ncell.tac"),
-      };
-      ncells.push(nc);
-    }
-  }
-
-  return { mcc, mnc, tac, cid, earfcn, pci, rsrp, rsrq, ncells };
-}
 
 function validateCoordinates(lat, lon, acc, providerLabel) {
   const numLat = Number(lat);
@@ -196,10 +44,11 @@ function validateCoordinates(lat, lon, acc, providerLabel) {
   return { lat: numLat, lon: numLon, acc: numAcc };
 }
 
-function buildLocation(coords, topic, metadata = {}) {
+function buildLocation(coords, topic, report, metadata = {}) {
   const now = new Date().toISOString();
+  const lte = coords.matchLevel ? { ...report, matchLevel: coords.matchLevel } : report;
   return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    id: generateRecordId(),
     lat: coords.lat,
     lon: coords.lon,
     alt: 0,
@@ -209,6 +58,8 @@ function buildLocation(coords, topic, metadata = {}) {
     topic,
     deviceId: metadata.deviceId || "",
     source: metadata.source || "lte",
+    uptimeMs: metadata.uptimeMs ?? null,
+    lte,
   };
 }
 
@@ -245,6 +96,8 @@ export class LocalOpenCellIdStore {
     this.db = null;
     this.queryWithTac = null;
     this.queryWithoutTac = null;
+    this.queryByEnodeb = null;
+    this.queryByTac = null;
   }
 
   async ensureOpen() {
@@ -276,6 +129,7 @@ export class LocalOpenCellIdStore {
         range INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_cells_lookup ON cells (mcc, mnc, cid, tac);
+      CREATE INDEX IF NOT EXISTS idx_cells_tac ON cells (mcc, mnc, tac);
     `);
 
     const signature = `${this.sourcePath}:${stats.size}:${Math.trunc(stats.mtimeMs)}`;
@@ -342,6 +196,12 @@ export class LocalOpenCellIdStore {
     this.queryWithoutTac = this.db.prepare(
       `SELECT lat, lon, ${rangeCol} AS range FROM cells WHERE mcc = ? AND ${mncCol} = ? AND ${cidCol} = ? LIMIT 1`,
     );
+    this.queryByEnodeb = this.db.prepare(
+      `SELECT AVG(lat) AS lat, AVG(lon) AS lon, AVG(${rangeCol}) AS range, COUNT(*) AS cnt FROM cells WHERE mcc = ? AND ${mncCol} = ? AND ${cidCol} >= ? AND ${cidCol} <= ?`,
+    );
+    this.queryByTac = this.db.prepare(
+      `SELECT AVG(lat) AS lat, AVG(lon) AS lon, AVG(${rangeCol}) AS range, COUNT(*) AS cnt FROM cells WHERE mcc = ? AND ${mncCol} = ? AND ${tacCol} = ?`,
+    );
   }
 
   async lookup(report) {
@@ -353,12 +213,32 @@ export class LocalOpenCellIdStore {
     if (!row) {
       row = this.queryWithoutTac.get(report.mcc, report.mnc, report.cid);
     }
-    if (!row) {
-      throw new Error(
-        `Cell not found in local OpenCellID database (MCC ${report.mcc}, MNC ${report.mnc}, TAC ${report.tac ?? "n/a"}, CID ${report.cid})`,
-      );
+    if (row) {
+      return { ...validateCoordinates(row.lat, row.lon, row.range, "Local OpenCellID"), matchLevel: "cell" };
     }
-    return validateCoordinates(row.lat, row.lon, row.range, "Local OpenCellID");
+
+    // Fallback 1: sibling sector on the same LTE eNodeB (upper 20 bits of 28-bit E-UTRAN CID).
+    if (report.cid >= 256) {
+      const enodebStart = Math.floor(report.cid / 256) * 256;
+      const enodebRow = this.queryByEnodeb.get(report.mcc, report.mnc, enodebStart, enodebStart + 255);
+      if (enodebRow && Number(enodebRow.cnt) > 0) {
+        const range = Math.max(1000, Math.round(Number(enodebRow.range) || 1000));
+        return { ...validateCoordinates(enodebRow.lat, enodebRow.lon, range, "Local OpenCellID"), matchLevel: "enodeb" };
+      }
+    }
+
+    // Fallback 2: Tracking Area Code (TAC) centroid when exact sector is not yet in OpenCelliD.
+    if (report.tac !== null) {
+      const tacRow = this.queryByTac.get(report.mcc, report.mnc, report.tac);
+      if (tacRow && Number(tacRow.cnt) > 0) {
+        const range = Math.max(2500, Math.round(Number(tacRow.range) || 2500));
+        return { ...validateCoordinates(tacRow.lat, tacRow.lon, range, "Local OpenCellID"), matchLevel: "tac" };
+      }
+    }
+
+    throw new Error(
+      `Cell not found in local OpenCellID database (MCC ${report.mcc}, MNC ${report.mnc}, TAC ${report.tac ?? "n/a"}, CID ${report.cid})`,
+    );
   }
 
   async count() {
@@ -373,6 +253,8 @@ export class LocalOpenCellIdStore {
       this.db = null;
       this.queryWithTac = null;
       this.queryWithoutTac = null;
+      this.queryByEnodeb = null;
+      this.queryByTac = null;
     }
   }
 }
@@ -419,6 +301,7 @@ export class CellGeolocator {
     const locationMeta = {
       deviceId: metadata.deviceId ?? (typeof rawReport?.device_id === "string" ? rawReport.device_id.trim() : ""),
       source: metadata.source ?? (typeof rawReport?.source === "string" ? rawReport.source.trim().toLowerCase() : "lte"),
+      uptimeMs: metadata.uptimeMs ?? (Number.isFinite(Number(rawReport?.uptime_ms)) ? Math.trunc(Number(rawReport.uptime_ms)) : null),
     };
 
     if (!this.enabled) {
@@ -431,7 +314,7 @@ export class CellGeolocator {
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > Date.now()) {
       this.lastError = "";
-      return buildLocation(cached.coords, topic, locationMeta);
+      return buildLocation(cached.coords, topic, report, locationMeta);
     }
 
     let coords;
@@ -461,7 +344,7 @@ export class CellGeolocator {
     if (this.cacheTtlMs > 0) {
       this.cache.set(key, { coords, expiresAt: Date.now() + this.cacheTtlMs });
     }
-    return buildLocation(coords, topic, locationMeta);
+    return buildLocation(coords, topic, report, locationMeta);
   }
 
   async resolveUnwiredLabs(report) {
