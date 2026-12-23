@@ -14,14 +14,16 @@ STUBS = {
 #define K_NO_WAIT 0
 struct k_work { int unused; };
 struct k_work_delayable { struct k_work work; };
-static int delay_ms, schedules;
+struct k_work_sync { int unused; };
+static int delay_ms, schedules, cancels;
 static void k_work_init_delayable(struct k_work_delayable *w,
                                  void (*handler)(struct k_work *))
 { (void)w; (void)handler; }
 static int k_work_reschedule(struct k_work_delayable *w, int delay)
 { (void)w; delay_ms = delay; schedules++; return 0; }
-static int k_work_schedule(struct k_work_delayable *w, int delay)
-{ return k_work_reschedule(w, delay); }
+static bool k_work_cancel_delayable_sync(struct k_work_delayable *w,
+                                         struct k_work_sync *sync)
+{ (void)w; (void)sync; cancels++; return true; }
 ''',
     'zephyr/logging/log.h': r'''
 #define LOG_MODULE_REGISTER(...)
@@ -86,12 +88,13 @@ int main(void)
     assert(pin == 1);
     check_group(TRACKER_UI_GNSS, 2);
     tracker_ui_set_state(TRACKER_UI_IDLE);
-    tick();
-    assert(pin == 0 && delay_ms == 1000);
-    tick();
-    assert(pin == 0);
-    gpio_error = -1;
+    assert(pin == 0 && cancels == 1);
     int before = schedules;
+    tick();
+    assert(pin == 0 && schedules == before);
+    tracker_ui_set_state(TRACKER_UI_GNSS);
+    gpio_error = -1;
+    before = schedules;
     tick();
     assert(schedules == before);
     puts("PASS: 2/3/4 blink groups, exact pause, repeats, state changes, idle, GPIO error");

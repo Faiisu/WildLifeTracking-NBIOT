@@ -4,6 +4,7 @@
  */
 
 #include <errno.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -28,6 +29,7 @@ static K_SEM_DEFINE(mqtt_puback_sem, 0, 1);
 static K_SEM_DEFINE(mqtt_disconnected_sem, 0, 1);
 
 static char client_id_buf[CLIENT_ID_LEN];
+static char payload_buf[MQTT_PAYLOAD_MAX_LEN];
 
 /*
  * connack_result and puback_result are written by the MQTT helper's RX
@@ -61,6 +63,98 @@ static const unsigned char broker_ca_certificate[] = {
 ""
 #endif
 };
+
+static int append_fmt(char *buf, size_t cap, size_t *pos, const char *fmt, ...)
+{
+	va_list args;
+	int written;
+
+	if (*pos >= cap) {
+		return -EMSGSIZE;
+	}
+
+	va_start(args, fmt);
+	written = vsnprintf(buf + *pos, cap - *pos, fmt, args);
+	va_end(args);
+
+	if (written < 0 || (size_t)written >= (cap - *pos)) {
+		return -EMSGSIZE;
+	}
+
+	*pos += (size_t)written;
+	return 0;
+}
+
+static int append_int64(char *buf, size_t cap, size_t *pos, int64_t value)
+{
+	char digits[21];
+	size_t len = 0;
+	uint64_t mag;
+
+	if (*pos >= cap) {
+		return -EMSGSIZE;
+	}
+
+	if (value < 0) {
+		int err = append_fmt(buf, cap, pos, "-");
+
+		if (err != 0) {
+			return err;
+		}
+		mag = (uint64_t)(-(value + 1)) + 1U;
+	} else {
+		mag = (uint64_t)value;
+	}
+
+	do {
+		digits[len++] = (char)('0' + (mag % 10U));
+		mag /= 10U;
+	} while (mag > 0U);
+
+	if (len >= cap - *pos) {
+		return -EMSGSIZE;
+	}
+
+	while (len > 0U) {
+		buf[(*pos)++] = digits[--len];
+	}
+	buf[*pos] = '\0';
+	return 0;
+}
+
+static int format_location_json(const struct tracker_location_fix *fix,
+	char *buf, size_t cap, size_t *out_len)
+{
+	size_t pos = 0;
+	int err;
+
+	err = append_fmt(buf, cap, &pos,
+		"{\"device_id\":\"%s\",\"uptime_ms\":", client_id_buf);
+	if (err != 0) {
+		return err;
+	}
+
+	/* Format 64-bit uptime without %lld because Newlib Nano drops %lld. */
+	err = append_int64(buf, cap, &pos, fix->uptime_ms);
+	if (err != 0) {
+		return err;
+	}
+
+	err = append_fmt(buf, cap, &pos,
+		",\"source\":\"gnss\",\"gnss\":{\"lat\":%.6f,\"lon\":%.6f,"
+		"\"alt\":%.1f,\"acc\":%.1f,\"time\":\"%04u-%02u-%02uT%02u:%02u:%02uZ\"},"
+		"\"lte\":null}",
+		fix->latitude, fix->longitude, (double)fix->altitude,
+		(double)fix->accuracy, fix->datetime.year, fix->datetime.month,
+		fix->datetime.day, fix->datetime.hour, fix->datetime.minute,
+		fix->datetime.seconds);
+	if (err != 0) {
+		return err;
+	}
+
+	*out_len = pos;
+	return 0;
+}
 
 static int broker_ca_provision(void)
 {
@@ -281,30 +375,21 @@ int tracker_mqtt_connect(k_timeout_t timeout)
 int tracker_mqtt_publish_location(
 	const struct tracker_location_fix *fix, k_timeout_t timeout)
 {
-	char payload[MQTT_PAYLOAD_MAX_LEN];
 	struct mqtt_publish_param param = {0};
-	int payload_len;
+	size_t payload_len = 0;
 	int err;
 
 	if (fix == NULL) {
 		return -EINVAL;
 	}
 
-	payload_len = snprintf(payload, sizeof(payload),
-		"{\"device_id\":\"%s\",\"uptime_ms\":%lld,\"source\":\"gnss\","
-		"\"gnss\":{\"lat\":%.6f,\"lon\":%.6f,\"alt\":%.1f,\"acc\":%.1f,"
-		"\"time\":\"%04u-%02u-%02uT%02u:%02u:%02uZ\"},\"lte\":null}",
-		client_id_buf, (long long)fix->uptime_ms,
-		fix->latitude, fix->longitude, (double)fix->altitude,
-		(double)fix->accuracy, fix->datetime.year, fix->datetime.month,
-		fix->datetime.day, fix->datetime.hour, fix->datetime.minute,
-		fix->datetime.seconds);
-	if (payload_len < 0 || (size_t)payload_len >= sizeof(payload)) {
-		LOG_ERR("Location payload formatting failed or was truncated");
-		return -EMSGSIZE;
+	err = format_location_json(fix, payload_buf, sizeof(payload_buf), &payload_len);
+	if (err != 0) {
+		LOG_ERR("Location payload formatting failed or was truncated: %d", err);
+		return err;
 	}
 
-	param.message.payload.data = (uint8_t *)payload;
+	param.message.payload.data = (uint8_t *)payload_buf;
 	param.message.payload.len = payload_len;
 	param.message.topic.qos = (enum mqtt_qos)CONFIG_MQTT_PUB_QOS;
 	param.message.topic.topic.utf8 = CONFIG_MQTT_PUB_TOPIC;
@@ -313,8 +398,8 @@ int tracker_mqtt_publish_location(
 	param.message_id = pending_publish_id;
 
 	tracker_status_set("MQTT PUBLISH");
-	LOG_INF("Publishing location to '%s' with QoS %d: %s", CONFIG_MQTT_PUB_TOPIC,
-		CONFIG_MQTT_PUB_QOS, payload);
+	LOG_INF("Publishing location to '%s' (QoS %d, %zu bytes): %s",
+		CONFIG_MQTT_PUB_TOPIC, CONFIG_MQTT_PUB_QOS, payload_len, payload_buf);
 	if (CONFIG_MQTT_PUB_QOS == MQTT_QOS_1_AT_LEAST_ONCE) {
 		k_sem_reset(&mqtt_puback_sem);
 		puback_result = 0;

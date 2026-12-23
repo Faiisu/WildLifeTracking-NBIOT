@@ -67,57 +67,46 @@ config MQTT_BROKER_PASSWORD
 	  credentials in the ignored config/mqtt-credentials.conf overlay.
 
 config TRACKER_PERIODIC_INTERVAL
-	int "Periodic GPS Fix Interval (seconds)"
-	range 10 65535
-	default 120
+	int "System OFF sleep interval between GNSS/MQTT cycles (seconds)"
+	range 2 65535
+	default 60
 	help
-	  Time interval in seconds between periodic GNSS location fixes.
+	  Target time in seconds to stay in nRF9160 System OFF between GNSS fix
+	  and MQTT upload cycles. Intervals longer than the 32 s LIS2DH12 FIFO
+	  limit are split into <=32 s System OFF hops without initializing the
+	  modem or GNSS on intermediate wakes.
+
+config TRACKER_BUTTON_WAKEUP
+	bool "Allow sw0 (MODE button) to wake from System OFF"
+	default y
+	depends on GPIO
+	help
+	  Arms sw0 (P0.12) with GPIO_INT_LEVEL_ACTIVE so pressing MODE wakes the
+	  nRF9160 immediately from System OFF and runs a GNSS/MQTT cycle.
 
 config TRACKER_PERIODIC_TIMEOUT
-	int "Periodic GPS Fix Timeout (seconds)"
+	int "Single-fix GNSS timeout (seconds)"
 	range 0 65535
 	default 300
 	help
-	  Time limit in seconds to search for a GNSS fix before sleeping. Set 0 for infinite search.
+	  Time limit in seconds to search for a GNSS fix before entering System
+	  OFF. Set 0 for infinite search.
 
-config TRACKER_PSM_PERIODIC_TAU_SECONDS
-	int "Requested PSM periodic TAU (seconds)"
-	range 0 1152000
-	default 28800
+config TRACKER_LTE_CONNECT_MAX_ATTEMPTS
+	int "Maximum LTE registration attempts per cycle"
+	range 1 100
+	default 1
 	help
-	  Requested interval between periodic tracking area updates while the
-	  modem is in Power Saving Mode. The network may grant a different value.
+	  Number of times the tracker waits for LTE registration after a GNSS
+	  fix in one wake cycle. When every attempt times out, the modem is
+	  powered off and the tracker enters System OFF until the next wake.
 
-config TRACKER_PSM_ACTIVE_TIME_SECONDS
-	int "Requested PSM active time (seconds)"
-	range 0 11160
-	default 0
+config TRACKER_LTE_CONNECT_TIMEOUT
+	int "Timeout for each LTE registration attempt (seconds)"
+	range 5 600
+	default 30
 	help
-	  Requested paging time after LTE activity before entering PSM. Use zero
-	  for an uplink-only tracker that does not need to receive downlink data.
-
-config TRACKER_PSM_ENTRY_TIMEOUT_SECONDS
-	int "PSM entry timeout (seconds)"
-	range 1 600
-	default 60
-	help
-	  Maximum time to wait after an upload for confirmation that the modem
-	  entered PSM. If it expires, LTE is deactivated so GNSS can continue.
-
-config TRACKER_BACKLOG_CAPACITY
-	int "Un-sent location backlog capacity"
-	range 1 500
-	default 40
-	help
-	  Maximum number of GPS fixes retained in RAM while LTE registration,
-	  MQTT connect, or publish is failing. Each entry is a compact
-	  struct tracker_location_fix (lat/lon/alt/acc/timestamp only, not
-	  the full GNSS PVT frame), stored in a static array -- not the heap.
-	  Lost on reboot or power loss; there is no flash persistence. Once
-	  full, adaptive stride sampling keeps the retained set evenly spread
-	  across the whole outage instead of just its most recent portion --
-	  see docs-obsidian/adr/0005-adaptive-stride-backlog-retention.md and
-	  tracker_backlog.c.
+	  Maximum time in seconds to wait for network registration in one attempt.
 
 config TRACKER_GNSS_DIAGNOSTICS
 	bool "Enable detailed GNSS and NMEA diagnostics"

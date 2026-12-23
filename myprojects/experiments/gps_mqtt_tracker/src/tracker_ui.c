@@ -77,8 +77,11 @@ static void working_led_blink_handler(struct k_work *work)
 		return;
 	}
 
-	err = k_work_reschedule(&working_led_work,
-		K_MSEC(delay_ms));
+	if (state == TRACKER_UI_IDLE) {
+		return;
+	}
+
+	err = k_work_reschedule(&working_led_work, K_MSEC(delay_ms));
 	if (err < 0) {
 		LOG_ERR("Failed to reschedule working LED: %d", err);
 	}
@@ -99,10 +102,8 @@ static int working_led_start(void)
 
 	working_led_state = false;
 	k_work_init_delayable(&working_led_work, working_led_blink_handler);
-	err = k_work_schedule(&working_led_work,
-		K_MSEC(CONFIG_WORKING_LED_BLINK_INTERVAL_MS));
-	working_led_ready = err >= 0;
-	return err < 0 ? err : 0;
+	working_led_ready = true;
+	return 0;
 }
 #endif
 
@@ -135,11 +136,26 @@ int tracker_ui_init(void)
 void tracker_ui_set_state(enum tracker_ui_state state)
 {
 #if defined(CONFIG_STARTUP_LED)
-	if ((enum tracker_ui_state)atomic_set(&requested_state, state) != state && working_led_ready) {
-		int err = k_work_reschedule(&working_led_work, K_NO_WAIT);
+	if ((enum tracker_ui_state)atomic_set(&requested_state, state) != state &&
+	    working_led_ready) {
+		int err;
 
-		if (err < 0) {
-			LOG_ERR("Failed to schedule status LED: %d", err);
+		if (state == TRACKER_UI_IDLE) {
+			struct k_work_sync sync;
+
+			(void)k_work_cancel_delayable_sync(&working_led_work, &sync);
+			working_led_state = false;
+			displayed_state = TRACKER_UI_IDLE;
+			completed_blinks = 0;
+			err = gpio_pin_set_dt(&startup_led, 0);
+			if (err != 0) {
+				LOG_ERR("Failed to turn off status LED: %d", err);
+			}
+		} else {
+			err = k_work_reschedule(&working_led_work, K_NO_WAIT);
+			if (err < 0) {
+				LOG_ERR("Failed to schedule status LED: %d", err);
+			}
 		}
 	}
 #endif

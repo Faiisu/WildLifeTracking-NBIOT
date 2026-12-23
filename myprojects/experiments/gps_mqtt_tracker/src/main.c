@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
  */
 
+#include <stdbool.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-#include "tracker_backlog.h"
 #include "tracker_gnss.h"
+#include "tracker_location.h"
 #include "tracker_modem.h"
 #include "tracker_mqtt.h"
+#include "tracker_power.h"
 #include "tracker_status.h"
 #include "tracker_ui.h"
 
@@ -19,9 +21,9 @@ enum tracker_state {
 	TRACKER_STATE_WAIT_FOR_GNSS,
 	TRACKER_STATE_CONNECT_LTE,
 	TRACKER_STATE_CONNECT_MQTT,
-	TRACKER_STATE_PUBLISH_BACKLOG,
+	TRACKER_STATE_PUBLISH_REPORT,
 	TRACKER_STATE_DISCONNECT_MQTT,
-	TRACKER_STATE_ENTER_LOW_POWER,
+	TRACKER_STATE_SYSTEM_OFF,
 };
 
 static void location_fix_from_pvt(struct tracker_location_fix *fix,
@@ -35,9 +37,21 @@ static void location_fix_from_pvt(struct tracker_location_fix *fix,
 	fix->datetime = pvt->datetime;
 }
 
-static int tracker_init(void)
+int main(void)
 {
+	struct nrf_modem_gnss_pvt_data_frame location;
+	struct tracker_location_fix fix = {0};
+	enum tracker_state state = TRACKER_STATE_WAIT_FOR_GNSS;
+	bool modem_ready = false;
+	bool mqtt_ready = false;
+	int lte_attempts = 0;
 	int err;
+
+	/*
+	 * Handle intermediate multi-hop LIS2DH12 timer wakes before initializing
+	 * LEDs, modem, GNSS, or MQTT so intermediate hops stay brief and radio-free.
+	 */
+	tracker_power_boot_or_continue_sleep();
 
 	tracker_status_set("SYSTEM INIT");
 	err = tracker_ui_init();
@@ -46,115 +60,114 @@ static int tracker_init(void)
 	}
 
 	LOG_INF("===============================================");
-	LOG_INF("GPS MQTT Asset Tracker Application Started");
-	LOG_INF("Version: %d.%d.%d", CONFIG_TRACKER_VERSION_MAJOR,
-		CONFIG_TRACKER_VERSION_MINOR, CONFIG_TRACKER_VERSION_PATCH);
+	LOG_INF("GPS MQTT Asset Tracker (System OFF Mode)");
+	LOG_INF("Version: %d.%d.%d | Interval: %d s",
+		CONFIG_TRACKER_VERSION_MAJOR,
+		CONFIG_TRACKER_VERSION_MINOR,
+		CONFIG_TRACKER_VERSION_PATCH,
+		CONFIG_TRACKER_PERIODIC_INTERVAL);
 	LOG_INF("===============================================");
 
 	/* The modem must be initialized before MQTT, AT, LTE, or GNSS APIs. */
 	err = tracker_modem_init();
 	if (err != 0) {
-		return err;
-	}
-
-	err = tracker_mqtt_init();
-	if (err != 0) {
-		return err;
-	}
-
-	return tracker_gnss_start();
-}
-
-int main(void)
-{
-	struct nrf_modem_gnss_pvt_data_frame location;
-	enum tracker_state state = TRACKER_STATE_WAIT_FOR_GNSS;
-	int err;
-
-	err = tracker_init();
-	if (err != 0) {
 		tracker_status_set("SYSTEM ERROR");
-		LOG_ERR("Tracker initialization failed: %d", err);
-		return 0;
+		LOG_ERR("Modem initialization failed: %d; entering System OFF", err);
+		state = TRACKER_STATE_SYSTEM_OFF;
+	} else {
+		modem_ready = true;
+		err = tracker_mqtt_init();
+		if (err != 0) {
+			LOG_WRN("MQTT init failed (%d); upload will be skipped", err);
+			mqtt_ready = false;
+		} else {
+			mqtt_ready = true;
+		}
 	}
 
 	while (true) {
 		switch (state) {
 		case TRACKER_STATE_WAIT_FOR_GNSS:
 			tracker_ui_set_state(TRACKER_UI_GNSS);
-			err = tracker_gnss_wait_for_fix(&location);
+			err = tracker_gnss_start();
 			if (err == 0) {
-				struct tracker_location_fix fix;
-
-				location_fix_from_pvt(&fix, &location);
-				/*
-				 * Buffer the fix immediately, before attempting any
-				 * upload. If LTE/MQTT/publish fails below, the fix
-				 * simply stays in the backlog for a later cycle
-				 * instead of being lost -- see ticket 09.
-				 */
-				tracker_backlog_add(&fix);
+				err = tracker_gnss_wait_for_fix(&location);
 			}
-			state = (err == 0) ? TRACKER_STATE_CONNECT_LTE :
-				TRACKER_STATE_ENTER_LOW_POWER;
+			/* Always stop and deactivate GNSS before touching LTE or System OFF. */
+			tracker_gnss_stop();
+			if (err == 0) {
+				location_fix_from_pvt(&fix, &location);
+				state = TRACKER_STATE_CONNECT_LTE;
+			} else {
+				LOG_WRN("GNSS acquisition failed (%d); entering System OFF", err);
+				state = TRACKER_STATE_SYSTEM_OFF;
+			}
 			break;
 
 		case TRACKER_STATE_CONNECT_LTE:
 			tracker_ui_set_state(TRACKER_UI_LTE);
-			err = tracker_modem_prepare_upload(K_SECONDS(60));
-			state = (err == 0) ? TRACKER_STATE_CONNECT_MQTT :
-				TRACKER_STATE_ENTER_LOW_POWER;
+			err = tracker_modem_connect(K_SECONDS(CONFIG_TRACKER_LTE_CONNECT_TIMEOUT));
+			if (err == 0) {
+				lte_attempts = 0;
+				state = TRACKER_STATE_CONNECT_MQTT;
+				break;
+			}
+
+			lte_attempts++;
+			LOG_ERR("LTE connect failed: %d (attempt %d of %d)", err, lte_attempts,
+				CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS);
+			if (lte_attempts < CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS) {
+				k_sleep(K_SECONDS(2));
+				break;
+			}
+
+			LOG_WRN("No LTE network after %d attempt(s); entering System OFF",
+				CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS);
+			state = TRACKER_STATE_SYSTEM_OFF;
 			break;
 
 		case TRACKER_STATE_CONNECT_MQTT:
+			if (!mqtt_ready) {
+				LOG_WRN("MQTT not initialized (check CA cert/credentials)");
+				state = TRACKER_STATE_SYSTEM_OFF;
+				break;
+			}
+
 			tracker_ui_set_state(TRACKER_UI_LTE_CONNECTED);
 			err = tracker_mqtt_connect(K_SECONDS(15));
-			state = (err == 0) ? TRACKER_STATE_PUBLISH_BACKLOG :
+			state = (err == 0) ? TRACKER_STATE_PUBLISH_REPORT :
 				TRACKER_STATE_DISCONNECT_MQTT;
 			break;
 
-		case TRACKER_STATE_PUBLISH_BACKLOG: {
-			struct tracker_location_fix fix;
-			size_t delivered = 0;
-
-			while (tracker_backlog_peek_oldest(&fix)) {
-				err = tracker_mqtt_publish_location(&fix, K_SECONDS(15));
-				if (err != 0) {
-					LOG_ERR("Location delivery failed: %d", err);
-					break;
-				}
-				/*
-				 * Only remove after tracker_mqtt_publish_location()
-				 * confirms the broker's PUBACK (QoS 1) -- an
-				 * unacknowledged publish must stay in the backlog.
-				 */
-				tracker_backlog_remove_oldest();
-				delivered++;
-			}
-			if (delivered > 0) {
-				LOG_INF("Delivered %zu buffered location(s)", delivered);
+		case TRACKER_STATE_PUBLISH_REPORT:
+			err = tracker_mqtt_publish_location(&fix, K_SECONDS(15));
+			if (err != 0) {
+				LOG_ERR("Location delivery failed: %d", err);
 			}
 			state = TRACKER_STATE_DISCONNECT_MQTT;
 			break;
-		}
 
 		case TRACKER_STATE_DISCONNECT_MQTT:
 			err = tracker_mqtt_disconnect(K_SECONDS(10));
 			if (err != 0) {
 				LOG_WRN("MQTT disconnect did not complete cleanly: %d", err);
 			}
-			state = TRACKER_STATE_ENTER_LOW_POWER;
+			state = TRACKER_STATE_SYSTEM_OFF;
 			break;
 
-		case TRACKER_STATE_ENTER_LOW_POWER:
-			tracker_status_set("LOW POWER PREPARE");
+		case TRACKER_STATE_SYSTEM_OFF:
+			tracker_status_set("SYSTEM OFF");
 			tracker_ui_set_state(TRACKER_UI_IDLE);
-			err = tracker_modem_enter_low_power(
-				K_SECONDS(CONFIG_TRACKER_PSM_ENTRY_TIMEOUT_SECONDS));
-			if (err != 0) {
-				LOG_ERR("Failed to enter a GNSS-safe low-power state: %d", err);
+			if (modem_ready) {
+				tracker_modem_shutdown();
+				modem_ready = false;
 			}
-			state = TRACKER_STATE_WAIT_FOR_GNSS;
+
+			err = tracker_power_enter_system_off(CONFIG_TRACKER_PERIODIC_INTERVAL);
+			if (err != 0) {
+				LOG_ERR("System OFF aborted (%d)", err);
+				return 0;
+			}
 			break;
 		}
 	}

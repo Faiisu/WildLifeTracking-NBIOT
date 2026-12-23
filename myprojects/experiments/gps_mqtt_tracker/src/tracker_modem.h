@@ -6,8 +6,7 @@
 #include <zephyr/kernel.h>
 
 int tracker_modem_init(void);
-int tracker_modem_prepare_upload(k_timeout_t timeout);
-int tracker_modem_enter_low_power(k_timeout_t timeout);
-int tracker_modem_return_to_gnss(void);
+int tracker_modem_connect(k_timeout_t timeout);
+void tracker_modem_shutdown(void);
 
 #endif /* TRACKER_MODEM_H_ */

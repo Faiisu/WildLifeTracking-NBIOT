@@ -6,6 +6,8 @@
 #include <errno.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <modem/lte_lc.h>
+#include <nrf_errno.h>
 #include <nrf_modem_gnss.h>
 
 #include "tracker_gnss.h"
@@ -234,7 +236,8 @@ int tracker_gnss_start(void)
 	}
 
 	tracker_status_set("GNSS FIX INTERVAL CONFIG");
-	err = nrf_modem_gnss_fix_interval_set(CONFIG_TRACKER_PERIODIC_INTERVAL);
+	/* Single-fix mode: System OFF + LIS2DH12 FIFO timer controls the wake period. */
+	err = nrf_modem_gnss_fix_interval_set(0);
 	if (err != 0) {
 		LOG_ERR("Failed to set GNSS fix interval: %d", err);
 		return err;
@@ -261,9 +264,25 @@ int tracker_gnss_start(void)
 		return err;
 	}
 
-	LOG_INF("GNSS started (interval: %ds, timeout: %ds)",
-		CONFIG_TRACKER_PERIODIC_INTERVAL, CONFIG_TRACKER_PERIODIC_TIMEOUT);
+	LOG_INF("GNSS started (single-fix timeout: %ds)", CONFIG_TRACKER_PERIODIC_TIMEOUT);
 	return 0;
+}
+
+void tracker_gnss_stop(void)
+{
+	int err = nrf_modem_gnss_stop();
+
+	if (err != 0 && err != -NRF_EPERM) {
+		LOG_WRN("nrf_modem_gnss_stop returned: %d", err);
+	}
+
+	err = lte_lc_func_mode_set(LTE_LC_FUNC_MODE_DEACTIVATE_GNSS);
+	if (err != 0) {
+		LOG_WRN("Failed to deactivate GNSS: %d", err);
+	} else {
+		tracker_status_set("GNSS STOPPED");
+		LOG_INF("GNSS stopped and deactivated");
+	}
 }
 
 int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt)
@@ -321,6 +340,8 @@ int tracker_gnss_wait_for_fix(struct nrf_modem_gnss_pvt_data_frame *pvt)
 	} while ((pvt->flags & NRF_MODEM_GNSS_PVT_FLAG_FIX_VALID) == 0);
 
 	tracker_status_set("GNSS FIX ACQUIRED");
+	LOG_INF("GNSS fix: lat=%.6f lon=%.6f alt=%.1f m acc=%.1f m",
+		pvt->latitude, pvt->longitude, (double)pvt->altitude, (double)pvt->accuracy);
 
 	return 0;
 }
