@@ -12,11 +12,13 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/drivers/i2c.h>
+#include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
 #include <zephyr/pm/device.h>
 #include <zephyr/sys/poweroff.h>
+#include <zephyr/sys/reboot.h>
 #include <zephyr/sys/util.h>
 
 #include "tracker_power.h"
@@ -66,6 +68,11 @@ LOG_MODULE_REGISTER(tracker_power, LOG_LEVEL_INF);
 #define LIS2DH12_MIN_SLEEP_SECONDS 2U
 #define LIS2DH12_MAX_SLEEP_SECONDS 32U
 #define LIS2DH12_HOP_CHUNK_SECONDS 30U
+
+/* Attempts to start the wake timer before falling back to System ON sleep. */
+#define TIMER_ARM_ATTEMPTS         3
+/* Longest wait for MODE to be released before sleeping without it. */
+#define BUTTON_RELEASE_TIMEOUT_MS  5000
 
 static const struct i2c_dt_spec accel_i2c = I2C_DT_SPEC_GET(DT_ALIAS(accel0));
 static const struct gpio_dt_spec accel_irq = GPIO_DT_SPEC_GET(DT_ALIAS(accel0), irq_gpios);
@@ -191,7 +198,11 @@ static void accel_disarm_and_power_down(void)
 	(void)accel_write_remaining_sleep(0U);
 }
 
-static int arm_accel_timer_wakeup(uint16_t total_sleep_seconds)
+/*
+ * Start the FIFO timer. INT1 level sense is enabled later, by the caller, so a
+ * watermark reached before System OFF cannot trap the CPU in the GPIOTE ISR.
+ */
+static int start_accel_timer(uint16_t total_sleep_seconds)
 {
 	uint8_t chunk_s = next_fifo_chunk_seconds(total_sleep_seconds);
 	uint16_t remaining_after = (total_sleep_seconds > chunk_s) ?
@@ -231,20 +242,45 @@ static int arm_accel_timer_wakeup(uint16_t total_sleep_seconds)
 		return -EBUSY;
 	}
 
-	err = gpio_pin_interrupt_configure_dt(&accel_irq, GPIO_INT_LEVEL_ACTIVE);
-	if (err != 0) {
-		LOG_ERR("Failed to arm INT1 level sense for System OFF: %d", err);
-		return err;
-	}
-
-	LOG_INF("LIS2DH12 timer armed on P0.%d: %u s chunk (%u s remaining after hop)",
+	LOG_INF("LIS2DH12 timer started on P0.%d: %u s chunk (%u s remaining after hop)",
 		accel_irq.pin, chunk_s, remaining_after);
 	return 0;
 }
 
-static int arm_button_sys_off_wakeup(void)
+static int start_accel_timer_with_retries(uint16_t sleep_seconds)
+{
+	int err = -EIO;
+
+	for (int attempt = 1; attempt <= TIMER_ARM_ATTEMPTS; attempt++) {
+		err = start_accel_timer(sleep_seconds);
+		if (err == 0) {
+			return 0;
+		}
+
+		LOG_ERR("LIS2DH12 timer not started: %d (attempt %d of %d)", err, attempt,
+			TIMER_ARM_ATTEMPTS);
+		if (attempt < TIMER_ARM_ATTEMPTS) {
+			int recover_err = i2c_recover_bus(accel_i2c.bus);
+
+			if (recover_err != 0) {
+				LOG_WRN("I2C bus recovery failed: %d", recover_err);
+			}
+			k_sleep(K_MSEC(50));
+		}
+	}
+
+	return err;
+}
+
+/*
+ * Prepare sw0 as a wake source. Returns -EBUSY when MODE is still held after
+ * the bounded wait: a stuck button must not keep the tracker awake, and arming
+ * it would wake the board at once. Level sense is enabled later, by the caller.
+ */
+static int prepare_button_wakeup(void)
 {
 #if defined(CONFIG_TRACKER_BUTTON_WAKEUP) && DT_NODE_HAS_STATUS(DT_ALIAS(sw0), okay)
+	const int64_t deadline = k_uptime_get() + BUTTON_RELEASE_TIMEOUT_MS;
 	int err;
 
 	if (!gpio_is_ready_dt(&wake_button)) {
@@ -258,20 +294,23 @@ static int arm_button_sys_off_wakeup(void)
 		return err;
 	}
 
-	/* Wait if MODE button is held so we do not wake immediately. */
 	while (gpio_pin_get_dt(&wake_button) > 0) {
-		LOG_INF("Waiting for MODE button release...");
+		if (k_uptime_get() >= deadline) {
+			return -EBUSY;
+		}
 		k_sleep(K_MSEC(100));
 	}
 
-	err = gpio_pin_interrupt_configure_dt(&wake_button, GPIO_INT_LEVEL_ACTIVE);
-	if (err != 0) {
-		LOG_ERR("Failed to arm sw0 System OFF wake-up: %d", err);
-		return err;
-	}
-
-	LOG_INF("MODE button sw0 (P0.%d) System OFF wake-up armed", wake_button.pin);
 	return 0;
+#else
+	return -ENOTSUP;
+#endif
+}
+
+static int enable_button_sense(void)
+{
+#if defined(CONFIG_TRACKER_BUTTON_WAKEUP) && DT_NODE_HAS_STATUS(DT_ALIAS(sw0), okay)
+	return gpio_pin_interrupt_configure_dt(&wake_button, GPIO_INT_LEVEL_ACTIVE);
 #else
 	return -ENOTSUP;
 #endif
@@ -373,8 +412,7 @@ void tracker_power_boot_or_continue_sleep(void)
 		    remaining_s > 0U) {
 			LOG_INF("System OFF timer hop: %u s remaining; returning to System OFF",
 				remaining_s);
-			(void)tracker_power_enter_system_off(remaining_s);
-			/* Only reached if System OFF failed to arm; proceed with normal cycle. */
+			tracker_power_enter_system_off(remaining_s);
 		}
 	}
 
@@ -385,31 +423,56 @@ void tracker_power_boot_or_continue_sleep(void)
 	accel_disarm_and_power_down();
 }
 
-int tracker_power_enter_system_off(uint16_t sleep_seconds)
+/* Keep the reporting interval without the wake timer, then start a new cycle. */
+static FUNC_NORETURN void sleep_system_on_and_reboot(uint16_t sleep_seconds)
 {
-	int timer_err;
+	LOG_ERR("Wake timer unavailable; System ON sleep for %u s, then reboot", sleep_seconds);
+	k_sleep(K_SECONDS(sleep_seconds));
+	flush_logs_for_poweroff();
+	sys_reboot(SYS_REBOOT_COLD);
+	CODE_UNREACHABLE;
+}
+
+FUNC_NORETURN void tracker_power_enter_system_off(uint16_t sleep_seconds)
+{
+	unsigned int key;
 	int btn_err;
+	int err;
 
-	timer_err = arm_accel_timer_wakeup(sleep_seconds);
-	if (timer_err != 0) {
-		LOG_ERR("LIS2DH12 timer not armed (%d)", timer_err);
+	/* Wait for MODE first, so that the wait does not use up the FIFO timer. */
+	btn_err = prepare_button_wakeup();
+	if (btn_err == -EBUSY) {
+		LOG_WRN("MODE still held after %d ms; sleeping with the timer only",
+			BUTTON_RELEASE_TIMEOUT_MS);
+	} else if (btn_err != 0 && btn_err != -ENOTSUP) {
+		LOG_ERR("MODE button wake-up not available (%d)", btn_err);
 	}
 
-	btn_err = arm_button_sys_off_wakeup();
-	if (btn_err != 0 && btn_err != -ENOTSUP) {
-		LOG_ERR("MODE button wake-up not armed (%d)", btn_err);
-	}
-
-	if (timer_err != 0 && btn_err != 0) {
-		LOG_ERR("No System OFF wake source armed; aborting sys_poweroff()");
-		return timer_err;
+	/* The button alone is not enough: nobody may be there to press it. */
+	err = start_accel_timer_with_retries(sleep_seconds);
+	if (err != 0) {
+		sleep_system_on_and_reboot(sleep_seconds);
 	}
 
 	LOG_INF("Entering nRF9160 System OFF for %u s (uptime %lld ms)...",
 		sleep_seconds, (long long)k_uptime_get());
 	flush_logs_for_poweroff();
 	suspend_console_uart();
-	sys_poweroff();
 
-	return 0;
+	/*
+	 * Level sense has no ISR that clears its source, so enable it with
+	 * interrupts locked. An active pin then wakes the board from System OFF.
+	 */
+	key = irq_lock();
+	err = gpio_pin_interrupt_configure_dt(&accel_irq, GPIO_INT_LEVEL_ACTIVE);
+	if (err == 0) {
+		if (btn_err == 0) {
+			(void)enable_button_sense();
+		}
+		sys_poweroff();
+	}
+	irq_unlock(key);
+
+	LOG_ERR("Failed to enable INT1 level sense: %d", err);
+	sleep_system_on_and_reboot(sleep_seconds);
 }

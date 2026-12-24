@@ -163,12 +163,7 @@ int main(void)
 				modem_ready = false;
 			}
 
-			err = tracker_power_enter_system_off(CONFIG_TRACKER_PERIODIC_INTERVAL);
-			if (err != 0) {
-				LOG_ERR("System OFF aborted (%d)", err);
-				return 0;
-			}
-			break;
+			tracker_power_enter_system_off(CONFIG_TRACKER_PERIODIC_INTERVAL);
 		}
 	}
 

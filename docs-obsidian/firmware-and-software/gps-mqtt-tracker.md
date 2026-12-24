@@ -4,7 +4,7 @@ tags: [firmware, gnss, lte, mqtt, system-off, nrf9160]
 category: firmware
 app_path: myprojects/experiments/gps_mqtt_tracker
 status: active
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # GPS MQTT Tracker (`myprojects/experiments/gps_mqtt_tracker/`)
@@ -43,7 +43,7 @@ stateDiagram-v2
 | `tracker_ui.c` | Blink-group indicator on `led0` (2 blinks = GNSS, 3 = LTE, 4 = MQTT, synchronous off on idle / System OFF). |
 | `circuitdojo_gnss.c` | Drives `P0.13` low at boot for SparkFun/Circuit Dojo GNSS antenna power. |
 
-- **System OFF & wake schedule:** Same LIS2DH12 multi-hop FIFO timer as [[firmware-and-software/lte-mqtt-tracker|LTE Cell MQTT Tracker]] (`CONFIG_TRACKER_PERIODIC_INTERVAL=60`, `CONFIG_TRACKER_BUTTON_WAKEUP=y`, `CONFIG_TRACKER_LTE_CONNECT_TIMEOUT=30`, `CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS=1`). Not yet verified on hardware.
+- **System OFF & wake schedule:** Same LIS2DH12 multi-hop FIFO timer and wake failure handling as [[firmware-and-software/lte-mqtt-tracker|LTE Cell MQTT Tracker]] (`CONFIG_TRACKER_PERIODIC_INTERVAL=60`, `CONFIG_TRACKER_BUTTON_WAKEUP=y`, `CONFIG_TRACKER_LTE_CONNECT_TIMEOUT=30`, `CONFIG_TRACKER_LTE_CONNECT_MAX_ATTEMPTS=1`). Not yet verified on hardware.
 - **Backlog:** None. System OFF clears RAM on every cycle, so each wake publishes its current GNSS fix directly.
 
 ## MQTT Payload

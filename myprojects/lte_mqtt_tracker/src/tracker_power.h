@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 
+#include <zephyr/toolchain.h>
+
 /*
  * Inspect reset cause and LIS2DH12 INT1, suspend external flash, and handle
  * intermediate multi-hop System OFF wakes before the modem is initialized.
@@ -20,9 +22,10 @@ void tracker_power_boot_or_continue_sleep(void);
  * <=32 s hops when >32 s) and optional MODE button (sw0), flush logs, suspend
  * console UART if active, and enter nRF9160 System OFF.
  *
- * Returns a negative errno only if no wake-up source could be armed and
- * System OFF was aborted to avoid stranding the board.
+ * Never returns. When the timer cannot be armed, the board sleeps in System ON
+ * for sleep_seconds and reboots, because MODE alone would strand an unattended
+ * tracker. Shut the modem down before calling.
  */
-int tracker_power_enter_system_off(uint16_t sleep_seconds);
+FUNC_NORETURN void tracker_power_enter_system_off(uint16_t sleep_seconds);
 
 #endif /* TRACKER_POWER_H_ */
