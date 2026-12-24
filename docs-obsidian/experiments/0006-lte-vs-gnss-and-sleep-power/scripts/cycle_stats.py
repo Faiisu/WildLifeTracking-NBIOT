@@ -39,6 +39,20 @@ def load_rows(path, start_ns, end_ns):
     ).fetchall()
 
 
+def split_phases(rows, threshold_ma):
+    """Group consecutive samples on the same side of the threshold; stop when the board is off."""
+    phases = []
+    for t, ma, v in rows:
+        if ma <= 0.5:
+            break
+        level = "awake" if ma > threshold_ma else "off"
+        if not phases or phases[-1]["level"] != level:
+            phases.append({"level": level, "t0": t, "t1": t, "samples": []})
+        phases[-1]["t1"] = t
+        phases[-1]["samples"].append((ma, v))
+    return phases
+
+
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
@@ -47,16 +61,7 @@ def main():
     if not rows:
         sys.exit("no samples in the window")
 
-    phases = []
-    for t, ma, v in rows:
-        if ma <= 0.5:
-            break
-        level = "awake" if ma > threshold else "off"
-        if not phases or phases[-1]["level"] != level:
-            phases.append({"level": level, "t0": t, "t1": t, "samples": []})
-        phases[-1]["t1"] = t
-        phases[-1]["samples"].append((ma, v))
-
+    phases = split_phases(rows, threshold)
     long_phases = [p for p in phases if (p["t1"] - p["t0"]) / 1e9 >= MIN_PHASE_S]
     print("level,phases,duration_s_mean,duration_s_min,duration_s_max,"
           "mean_ma,stdev_ma,mean_v,mean_mw")

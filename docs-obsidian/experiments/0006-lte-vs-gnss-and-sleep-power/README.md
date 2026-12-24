@@ -4,11 +4,17 @@
 
 ## Question and Status
 
-- **Status:** **In progress** (preliminary user-reported bench figures, plus measured windows from the ESP32 monitor in [run 001](runs/run-001.md) (sleep, accelerometer) and [run 002](runs/run-002.md) (LTE, GNSS) and [run 003](runs/run-003.md) and [run 004](runs/run-004.md) (System OFF cycle; run 004 repeated on battery after the UART log change) and [run 005](runs/run-005.md) (the same cycle with a `release.conf` build and an on-board event log); the user reported on 2026-12-04 that LTE, GNSS, and accelerometer power tests and position tracking with MQTT delivery are done; controlled repeat runs with archived raw traces and standalone `release.conf` J-Link-disconnected sleep measurements pending).
+- **Status:** **In progress** (preliminary user-reported bench figures, plus measured windows from the ESP32 monitor in [run 001](runs/run-001.md) (sleep, accelerometer) and [run 002](runs/run-002.md) (LTE, GNSS) and [run 003](runs/run-003.md) and [run 004](runs/run-004.md) (System OFF cycle; run 004 repeated on battery after the UART log change) and [run 005](runs/run-005.md) (the same cycle with a `release.conf` build and an on-board event log); the user reported on 2026-12-04 that LTE, GNSS, and accelerometer power tests and position tracking with MQTT delivery are done; controlled repeat runs and standalone `release.conf` J-Link-disconnected sleep measurements pending).
 - **Evidence type:** **Preliminary user-reported bench observations** (summary averages; raw CSV traces, supply voltage, instrument model, and repeat-run standard deviation not yet archived) + **derived arithmetic** ($E = P \times t$).
 - **Date:** 2026-11-25, Asia/Bangkok (UTC+07:00).
 - **Question:** How do LTE Cell-ID positioning, GNSS positioning, and sleep modes (`DEACTIVATE_LTE` + System ON Idle vs `sys_poweroff()`) compare in power, duration, and energy per fix on `sparkfun_thing_plus/nrf9160/ns`?
 - **Decision supported:** Inform the final tracker positioning strategy (pure LTE vs pure GNSS vs Hybrid) and sleep policy for battery sizing. Supports [ADR 0006](../../adr/0006-unified-telemetry-json-schema.md).
+
+## Spreadsheet
+
+[`measurements.xlsx`](measurements.xlsx) shows runs 001 to 005 in one table, with
+formulas over the archived samples in `data/`. The run notes stay authoritative.
+Rebuild it with `scripts/build_workbook.py` after adding a run; do not edit it by hand.
 
 ## Alternatives & Firmware
 
