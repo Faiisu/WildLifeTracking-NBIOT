@@ -10,6 +10,7 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -22,11 +23,17 @@ LOG_MODULE_REGISTER(tracker_accel, LOG_LEVEL_INF);
 #define UMS2_PER_G         9806650LL
 /* LIS2DH12 CTRL2 bit 0: route internal high-pass filter to INT1 comparator. */
 #define LIS2DH_CTRL2_HPIS1 BIT(0)
+/* Registers read back to confirm that any-motion is routed to INT1. */
+#define LIS2DH_REG_CTRL3    0x22
+#define LIS2DH_CTRL3_I1_IA1 BIT(6)
+#define LIS2DH_REG_INT1_CFG 0x30
+#define LIS2DH_INT1_CFG_XYZ_HIGH (BIT(1) | BIT(3) | BIT(5))
 
 BUILD_ASSERT(CONFIG_TRACKER_ACCEL_IDLE_VAR_MG2 < CONFIG_TRACKER_ACCEL_ACTIVE_VAR_MG2,
 	     "Idle variance must be below active variance");
 
 static const struct device *const accel = DEVICE_DT_GET(DT_ALIAS(accel0));
+static const struct i2c_dt_spec accel_i2c = I2C_DT_SPEC_GET(DT_ALIAS(accel0));
 static const struct gpio_dt_spec accel_irq = GPIO_DT_SPEC_GET(DT_ALIAS(accel0), irq_gpios);
 
 static const struct sensor_trigger motion_trig = {
@@ -263,6 +270,34 @@ int tracker_accel_sample_and_classify(enum tracker_window_class previous,
 	return 0;
 }
 
+/*
+ * The driver writes the any-motion setup from the system workqueue and only logs
+ * a failure there, so read the registers back before relying on the wake.
+ */
+static int verify_motion_registers(void)
+{
+	uint8_t ctrl3 = 0;
+	uint8_t int1_cfg = 0;
+	int err;
+
+	err = i2c_reg_read_byte_dt(&accel_i2c, LIS2DH_REG_CTRL3, &ctrl3);
+	if (err == 0) {
+		err = i2c_reg_read_byte_dt(&accel_i2c, LIS2DH_REG_INT1_CFG, &int1_cfg);
+	}
+	if (err != 0) {
+		LOG_ERR("Reading the any-motion setup failed: %d", err);
+		return err;
+	}
+
+	if ((ctrl3 & LIS2DH_CTRL3_I1_IA1) == 0U ||
+	    (int1_cfg & LIS2DH_INT1_CFG_XYZ_HIGH) != LIS2DH_INT1_CFG_XYZ_HIGH) {
+		LOG_ERR("Any-motion not active (CTRL3 0x%02x, INT1_CFG 0x%02x)", ctrl3, int1_cfg);
+		return -EIO;
+	}
+
+	return 0;
+}
+
 int tracker_accel_prepare_sysoff_wakeup(void)
 {
 	int err;
@@ -283,6 +318,10 @@ int tracker_accel_prepare_sysoff_wakeup(void)
 
 	/* Allow the deferred global-workqueue I2C writes to complete. */
 	k_msleep(150);
+	err = verify_motion_registers();
+	if (err != 0) {
+		return err;
+	}
 
 	err = gpio_pin_configure_dt(&accel_irq, GPIO_INPUT);
 	if (err != 0) {
@@ -298,14 +337,13 @@ int tracker_accel_prepare_sysoff_wakeup(void)
 		LOG_WRN("Accel INT1 still active; System OFF may wake immediately");
 	}
 
-	err = gpio_pin_interrupt_configure_dt(&accel_irq, GPIO_INT_LEVEL_ACTIVE);
-	if (err != 0) {
-		LOG_ERR("Failed to arm accel INT1 level sense for System OFF: %d", err);
-		return err;
-	}
-
-	LOG_INF("LIS2DH12 System OFF any-motion wake armed on P0.%d (>= %d m/s^2, dur=%d)",
+	LOG_INF("LIS2DH12 System OFF any-motion wake ready on P0.%d (>= %d m/s^2, dur=%d)",
 		accel_irq.pin, CONFIG_TRACKER_ACCEL_MOTION_THRESHOLD_MS2,
 		CONFIG_TRACKER_ACCEL_MOTION_DURATION_SAMPLES);
 	return 0;
+}
+
+int tracker_accel_enable_sysoff_sense(void)
+{
+	return gpio_pin_interrupt_configure_dt(&accel_irq, GPIO_INT_LEVEL_ACTIVE);
 }

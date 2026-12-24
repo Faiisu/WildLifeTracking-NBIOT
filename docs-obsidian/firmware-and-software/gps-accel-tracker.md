@@ -4,7 +4,7 @@ tags: [firmware, gnss, lte, mqtt, accelerometer, lis2dh12, backlog, system-off, 
 category: firmware
 app_path: myprojects/gps_accel_tracker
 status: active
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # GPS Accelerometer MQTT Tracker (`myprojects/gps_accel_tracker/`)
@@ -41,6 +41,8 @@ stateDiagram-v2
 - **Still GNSS:** just before a due LTE cycle, on each new stop and then at most once per `CONFIG_TRACKER_STILL_GNSS_INTERVAL_S`. A confirmed takeoff ends the search and skips the LTE cycle.
 - **LTE cycle (still):** register, measure cells unless this cycle has a new GNSS fix, connect MQTTS, publish the cell report, then publish the backlog oldest first. Each fix is removed only after its QoS 1 `PUBACK`.
 - **`MODE` button:** one GNSS cycle without early stop, then one LTE cycle.
+- **Accelerometer failure:** if the sensor cannot be initialized, or cannot be armed for System OFF, the tracker waits `CONFIG_TRACKER_RECOVERY_REBOOT_DELAY_S` with the modem off and reboots; it never enters System OFF with `MODE` as the only wake source. System ON Idle keeps running and retries the arming every 5 s. After 10 failed sampling windows in a row the tracker returns to `ROOST`, and from `AWAKE` it also sends a stop report.
+- **Other faults:** a fatal error reboots (`CONFIG_RESET_ON_FATAL_ERROR=y`). There is no hardware watchdog.
 
 ## Status LED
 
@@ -67,6 +69,7 @@ Defaults are in the app `Kconfig` and `config/tracker.conf`. All are untuned.
 | `CONFIG_TRACKER_LTE_MIN_INTERVAL_S` | Shortest gap between LTE cycles; an early stop report is delayed (System ON Idle only) |
 | `CONFIG_TRACKER_ACCEL_WAKE_CONFIRM_WINDOWS` | Windows needed to confirm movement |
 | `CONFIG_TRACKER_ACCEL_SLEEP_CONFIRM_WINDOWS` | Windows needed to confirm a stop |
+| `CONFIG_TRACKER_RECOVERY_REBOOT_DELAY_S` | Wait before the reboot when the accelerometer is unavailable |
 
 ## Sleep Backends
 

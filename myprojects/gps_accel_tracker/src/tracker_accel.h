@@ -37,9 +37,16 @@ int tracker_accel_sample_and_classify(enum tracker_window_class previous,
 				      int64_t *var_mg2_out);
 
 /*
- * Arm LIS2DH12 any-motion interrupt on INT1 (P0.29) with GPIO level sense for
- * nRF9160 System OFF wake-up.
+ * Enable the LIS2DH12 any-motion output on INT1 (P0.29) for nRF9160 System OFF
+ * wake-up. The GPIO sense is enabled separately, right before power-off.
  */
 int tracker_accel_prepare_sysoff_wakeup(void);
+
+/*
+ * Enable GPIO level sense on INT1. Call with interrupts locked, immediately
+ * before sys_poweroff(): the sensor driver disables this sense for a moment
+ * each time it handles a motion interrupt.
+ */
+int tracker_accel_enable_sysoff_sense(void);
 
 #endif /* TRACKER_ACCEL_H_ */

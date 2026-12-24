@@ -16,6 +16,7 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/hwinfo.h>
+#include <zephyr/irq.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
@@ -30,6 +31,10 @@
 LOG_MODULE_REGISTER(tracker_sleep_sysoff, LOG_LEVEL_INF);
 
 #define BUTTON_DEBOUNCE_MS 300
+/* Longest wait for MODE to be released before sleeping without it. */
+#define BUTTON_RELEASE_TIMEOUT_MS 5000
+/* Attempts to arm the motion wake before reporting a failure to main(). */
+#define MOTION_ARM_ATTEMPTS 3
 
 static atomic_t button_pending;
 
@@ -80,8 +85,14 @@ static bool init_button_and_check_pressed(void)
 	return pressed;
 }
 
-static int arm_button_sysoff_wakeup(void)
+/*
+ * Prepare sw0 as a wake source. Returns -EBUSY when MODE is still held after
+ * the bounded wait: a stuck button must not keep the tracker awake, and arming
+ * it would wake the board at once. Level sense is enabled later, by the caller.
+ */
+static int prepare_button_wakeup(void)
 {
+	const int64_t deadline = k_uptime_get() + BUTTON_RELEASE_TIMEOUT_MS;
 	int err;
 
 	if (!gpio_is_ready_dt(&wake_button)) {
@@ -96,20 +107,26 @@ static int arm_button_sysoff_wakeup(void)
 		return err;
 	}
 
-	/* Wait if MODE button is still held so we do not wake immediately. */
-	while (gpio_pin_get_dt(&wake_button) > 0) {
-		LOG_INF("Waiting for MODE button release...");
-		k_msleep(100);
-	}
-
-	err = gpio_pin_interrupt_configure_dt(&wake_button, GPIO_INT_LEVEL_ACTIVE);
+	/* Drop the runtime edge interrupt; a held button is then left disabled. */
+	err = gpio_pin_interrupt_configure_dt(&wake_button, GPIO_INT_DISABLE);
 	if (err != 0) {
-		LOG_ERR("Failed to arm sw0 System OFF wake-up: %d", err);
+		LOG_ERR("Failed to disable the sw0 edge interrupt: %d", err);
 		return err;
 	}
 
-	LOG_INF("MODE button sw0 (P0.%d) System OFF wake-up armed", wake_button.pin);
+	while (gpio_pin_get_dt(&wake_button) > 0) {
+		if (k_uptime_get() >= deadline) {
+			return -EBUSY;
+		}
+		k_msleep(100);
+	}
+
 	return 0;
+}
+
+static int enable_button_sense(void)
+{
+	return gpio_pin_interrupt_configure_dt(&wake_button, GPIO_INT_LEVEL_ACTIVE);
 }
 #else
 static bool init_button_and_check_pressed(void)
@@ -117,7 +134,12 @@ static bool init_button_and_check_pressed(void)
 	return false;
 }
 
-static int arm_button_sysoff_wakeup(void)
+static int prepare_button_wakeup(void)
+{
+	return -ENOTSUP;
+}
+
+static int enable_button_sense(void)
 {
 	return -ENOTSUP;
 }
@@ -223,8 +245,9 @@ int tracker_sleep_roost_wait(k_timeout_t max_wait,
 			     bool *woke_from_motion,
 			     bool *woke_from_button)
 {
-	int accel_err;
+	int accel_err = -EIO;
 	int btn_err;
+	unsigned int key;
 
 	ARG_UNUSED(max_wait);
 	if (woke_from_motion != NULL) {
@@ -236,18 +259,26 @@ int tracker_sleep_roost_wait(k_timeout_t max_wait,
 
 	tracker_modem_shutdown();
 
-	accel_err = tracker_accel_prepare_sysoff_wakeup();
+	/* Wait for MODE first, so that the motion wake is armed last. */
+	btn_err = prepare_button_wakeup();
+	if (btn_err == -EBUSY) {
+		LOG_WRN("MODE still held after %d ms; sleeping with the motion wake only",
+			BUTTON_RELEASE_TIMEOUT_MS);
+	} else if (btn_err != 0 && btn_err != -ENOTSUP) {
+		LOG_ERR("MODE button wake-up not available (%d)", btn_err);
+	}
+
+	for (int attempt = 1; attempt <= MOTION_ARM_ATTEMPTS; attempt++) {
+		accel_err = tracker_accel_prepare_sysoff_wakeup();
+		if (accel_err == 0) {
+			break;
+		}
+		LOG_ERR("Motion wake not armed: %d (attempt %d of %d)", accel_err, attempt,
+			MOTION_ARM_ATTEMPTS);
+		k_msleep(100);
+	}
 	if (accel_err != 0) {
-		LOG_ERR("LIS2DH12 System OFF wake-up not armed (%d)", accel_err);
-	}
-
-	btn_err = arm_button_sysoff_wakeup();
-	if (btn_err != 0 && btn_err != -ENOTSUP) {
-		LOG_ERR("MODE button System OFF wake-up not armed (%d)", btn_err);
-	}
-
-	if (accel_err != 0 && btn_err != 0) {
-		LOG_ERR("No System OFF wake source armed; aborting sys_poweroff()");
+		/* MODE alone is not enough: nobody may be there to press it. */
 		return accel_err;
 	}
 
@@ -255,7 +286,21 @@ int tracker_sleep_roost_wait(k_timeout_t max_wait,
 		(long long)k_uptime_get());
 	flush_logs_for_poweroff();
 	suspend_console_uart();
-	sys_poweroff();
 
-	return 0;
+	/*
+	 * Enable level sense with interrupts locked: the sensor driver can then not
+	 * disable it again, and an active pin wakes the board from System OFF.
+	 */
+	key = irq_lock();
+	accel_err = tracker_accel_enable_sysoff_sense();
+	if (accel_err == 0) {
+		if (btn_err == 0) {
+			(void)enable_button_sense();
+		}
+		sys_poweroff();
+	}
+	irq_unlock(key);
+
+	LOG_ERR("Failed to enable INT1 level sense: %d", accel_err);
+	return accel_err;
 }

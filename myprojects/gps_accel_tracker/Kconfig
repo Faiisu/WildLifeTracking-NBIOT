@@ -72,6 +72,15 @@ config TRACKER_BUTTON_WAKEUP
 	  Allows pressing MODE (sw0, P0.12) to wake from sleep and trigger an
 	  immediate GNSS + LTE/MQTT cycle on the bench.
 
+config TRACKER_RECOVERY_REBOOT_DELAY_S
+	int "Delay before rebooting when the accelerometer is unavailable (seconds)"
+	range 10 86400
+	default 300
+	help
+	  The accelerometer is the only automatic wake source. When it cannot be
+	  initialized, or cannot be armed for System OFF, the tracker waits this
+	  long in System ON with the modem off and then reboots to try again.
+
 menu "Accelerometer Wake Policy (LIS2DH12)"
 
 config TRACKER_ACCEL_ODR_HZ

@@ -18,6 +18,7 @@
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/reboot.h>
 
 #include "tracker_accel.h"
 #include "tracker_backlog.h"
@@ -38,6 +39,10 @@ enum activity_state {
 
 /* next_lte_ms value meaning that no LTE cycle is scheduled. */
 #define LTE_NOT_SCHEDULED INT64_MAX
+
+#define ACCEL_INIT_ATTEMPTS 3
+/* Consecutive failed windows before leaving CANDIDATE or AWAKE. */
+#define ACCEL_MAX_READ_ERRORS 10
 
 static bool mqtt_ready;
 static int64_t last_lte_ms = INT64_MIN / 2;
@@ -331,6 +336,18 @@ static void run_button_cycle(void)
 	run_lte_cycle("mode-button", false);
 }
 
+/* Without the accelerometer the tracker cannot wake; try again from a cold boot. */
+static FUNC_NORETURN void wait_and_reboot(void)
+{
+	tracker_status_set("SYSTEM ERROR");
+	tracker_ui_set_state(TRACKER_UI_IDLE);
+	LOG_ERR("Accelerometer unavailable; rebooting in %d s",
+		CONFIG_TRACKER_RECOVERY_REBOOT_DELAY_S);
+	k_sleep(K_SECONDS(CONFIG_TRACKER_RECOVERY_REBOOT_DELAY_S));
+	sys_reboot(SYS_REBOOT_COLD);
+	CODE_UNREACHABLE;
+}
+
 int main(void)
 {
 	enum activity_state state = ACTIVITY_ROOST;
@@ -338,6 +355,7 @@ int main(void)
 	bool woke_button = false;
 	int64_t last_wake_fix_ms = INT64_MIN / 2;
 	int64_t last_moving_fix_ms = INT64_MIN / 2;
+	int accel_errors = 0;
 	int err;
 
 	tracker_sleep_boot_init(&woke_motion, &woke_button);
@@ -366,11 +384,17 @@ int main(void)
 		LOG_WRN("Backlog init returned %d; continuing with empty RAM backlog", err);
 	}
 
-	err = tracker_accel_init(tracker_sleep_notify_motion);
+	for (int attempt = 1; attempt <= ACCEL_INIT_ATTEMPTS; attempt++) {
+		err = tracker_accel_init(tracker_sleep_notify_motion);
+		if (err == 0) {
+			break;
+		}
+		LOG_ERR("LIS2DH12 init failed: %d (attempt %d of %d)", err, attempt,
+			ACCEL_INIT_ATTEMPTS);
+		k_sleep(K_MSEC(100));
+	}
 	if (err != 0) {
-		tracker_status_set("SYSTEM ERROR");
-		LOG_ERR("LIS2DH12 init failed: %d", err);
-		return 0;
+		wait_and_reboot();
 	}
 
 	activity_reset();
@@ -426,6 +450,10 @@ int main(void)
 				continue;
 			}
 			if (err != 0) {
+				if (IS_ENABLED(CONFIG_TRACKER_SLEEP_SYSTEM_OFF)) {
+					/* The modem is off and the backlog is in NVS. */
+					wait_and_reboot();
+				}
 				LOG_ERR("ROOST sleep failed (%d); retrying in 5 s", err);
 				k_sleep(K_SECONDS(5));
 				continue;
@@ -454,9 +482,19 @@ int main(void)
 			continue;
 		}
 		if (err != 0) {
+			if (++accel_errors >= ACCEL_MAX_READ_ERRORS) {
+				LOG_ERR("[STATE] ROOST (accelerometer unreadable: %d)", err);
+				accel_errors = 0;
+				if (state == ACTIVITY_AWAKE) {
+					schedule_stop_report();
+				}
+				state = ACTIVITY_ROOST;
+				continue;
+			}
 			k_sleep(K_SECONDS(1));
 			continue;
 		}
+		accel_errors = 0;
 
 		if (state == ACTIVITY_CANDIDATE) {
 			if (activity.cls == TRACKER_WINDOW_STILL) {
