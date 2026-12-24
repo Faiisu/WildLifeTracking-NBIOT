@@ -58,6 +58,25 @@ config SLEEP_APP_CYCLE_SLEEP_SECONDS
 	  limits it to 32 s). The real time depends on the LIS2DH12 internal
 	  oscillator and may differ by about one sample; measure it.
 
+config SLEEP_APP_EVENT_LOG
+	bool "Record each cycle in internal flash"
+	default y
+	depends on SLEEP_APP_CYCLE_TEST
+	select CRC
+	select FLASH
+	select FLASH_MAP
+	select FLASH_PAGE_LAYOUT
+	select NVS
+	help
+	  Appends one 16-byte record at boot (wake source) and one before System
+	  OFF (awake time, timer result) to the nvs_storage partition. The log
+	  survives System OFF and works without UART. Read it over J-Link with
+	  tools/read_event_log.py. NVS itself is not used; it is selected because
+	  the Partition Manager creates the partition for it.
+
+config PM_PARTITION_SIZE_NVS_STORAGE
+	default 0x10000 if SLEEP_APP_EVENT_LOG
+
 config SLEEP_APP_MOTION_WAKEUP
 	bool "Enable LIS2DH12 motion wake-up from System OFF"
 	default n

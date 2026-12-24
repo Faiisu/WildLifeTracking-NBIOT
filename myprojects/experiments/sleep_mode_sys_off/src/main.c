@@ -24,6 +24,7 @@
 #include <modem/lte_lc.h>
 #include <modem/nrf_modem_lib.h>
 
+#include "event_log.h"
 #include "tracker_cell.h"
 #include "tracker_mqtt.h"
 
@@ -78,14 +79,29 @@ static const struct gpio_dt_spec accel_irq =
 static const struct gpio_dt_spec wake_button = GPIO_DT_SPEC_GET(DT_ALIAS(sw0), gpios);
 #endif
 
-static void log_reset_cause(void)
+#if defined(CONFIG_SLEEP_APP_CYCLE_TEST)
+static bool int1_high_at_boot;
+
+/* Runs before the lis2dh driver, whose init resets the sensor and drops INT1. */
+static int latch_int1_at_boot(void)
+{
+	if (gpio_is_ready_dt(&accel_irq) &&
+	    gpio_pin_configure_dt(&accel_irq, GPIO_INPUT) == 0) {
+		int1_high_at_boot = gpio_pin_get_dt(&accel_irq) > 0;
+	}
+	return 0;
+}
+SYS_INIT(latch_int1_at_boot, POST_KERNEL, 0);
+#endif
+
+static uint32_t log_reset_cause(void)
 {
 	uint32_t reset_cause = 0;
 	int err = hwinfo_get_reset_cause(&reset_cause);
 
 	if (err != 0) {
 		LOG_WRN("Could not read reset cause: %d", err);
-		return;
+		return 0;
 	}
 
 	if (reset_cause & RESET_LOW_POWER_WAKE) {
@@ -104,6 +120,8 @@ static void log_reset_cause(void)
 	if (err != 0) {
 		LOG_WRN("Could not clear reset cause: %d", err);
 	}
+
+	return reset_cause;
 }
 
 static void status_led_init(void)
@@ -623,18 +641,46 @@ static void log_flush_now(void)
 	}
 }
 
-static void run_cycle_test(void)
+#if defined(CONFIG_SLEEP_APP_EVENT_LOG)
+static enum event_log_wake wake_source(uint32_t reset_cause)
+{
+	if (reset_cause & RESET_LOW_POWER_WAKE) {
+		return int1_high_at_boot ? EVENT_LOG_WAKE_TIMER : EVENT_LOG_WAKE_BUTTON;
+	}
+	if (reset_cause & RESET_DEBUG) {
+		return EVENT_LOG_WAKE_DEBUGGER;
+	}
+	if (reset_cause & RESET_PIN) {
+		return EVENT_LOG_WAKE_RESET_PIN;
+	}
+	if (reset_cause & RESET_SOFTWARE) {
+		return EVENT_LOG_WAKE_SOFTWARE;
+	}
+	/* The nRF9160 has no power-on flag: RESETREAS reads 0 after a power-on. */
+	if (reset_cause == 0U || (reset_cause & RESET_POR)) {
+		return EVENT_LOG_WAKE_POWER_ON;
+	}
+	return EVENT_LOG_WAKE_OTHER;
+}
+#endif
+
+static void run_cycle_test(uint32_t reset_cause)
 {
 	int err;
 
-	/* INT1 still high at boot means the LIS2DH12 FIFO timer woke the board. */
-	if (gpio_is_ready_dt(&accel_irq) &&
-	    gpio_pin_configure_dt(&accel_irq, GPIO_INPUT) == 0) {
-		LOG_INF("[CYCLE] INT1 (P0.%d) at boot: %s", accel_irq.pin,
-			gpio_pin_get_dt(&accel_irq) > 0 ?
-			"high -> woken by the LIS2DH12 timer" :
-			"low -> power-on, reset, or MODE");
+#if defined(CONFIG_SLEEP_APP_EVENT_LOG)
+	/* event_log.c logs its own errors; a failed log must not stop the cycle. */
+	if (event_log_init() == 0) {
+		(void)event_log_add(EVENT_LOG_BOOT, wake_source(reset_cause), 0);
 	}
+#else
+	ARG_UNUSED(reset_cause);
+#endif
+
+	/* INT1 still high at boot means the LIS2DH12 FIFO timer woke the board. */
+	LOG_INF("[CYCLE] INT1 (P0.%d) at boot: %s", accel_irq.pin,
+		int1_high_at_boot ? "high -> woken by the LIS2DH12 timer" :
+		"low -> power-on, reset, or MODE");
 
 	LOG_INF("[CYCLE] AWAKE %d s (CPU busy, modem off), boot took %lld ms",
 		CONFIG_SLEEP_APP_CYCLE_AWAKE_SECONDS, k_uptime_get());
@@ -652,6 +698,9 @@ static void run_cycle_test(void)
 	if (err != 0) {
 		LOG_ERR("LIS2DH12 timer not armed (%d); only MODE can wake the board", err);
 	}
+#if defined(CONFIG_SLEEP_APP_EVENT_LOG)
+	(void)event_log_add(EVENT_LOG_SLEEP, EVENT_LOG_WAKE_OTHER, err);
+#endif
 
 	err = arm_button_sys_off_wakeup();
 	if (err != 0) {
@@ -672,6 +721,7 @@ int main(void)
 {
 	enum app_state state = STATE_START;
 	struct tracker_cell_report cell_report;
+	uint32_t reset_cause;
 	int err;
 
 	status_led_init();
@@ -687,14 +737,16 @@ int main(void)
 		IS_ENABLED(CONFIG_SLEEP_APP_MOTION_WAKEUP) ? " + LIS2DH12 motion" : "");
 #endif
 
-	log_reset_cause();
+	reset_cause = log_reset_cause();
 	suspend_external_flash();
 
 #if defined(CONFIG_SLEEP_APP_CYCLE_TEST)
 	/* The LTE flow below is not used in the power-measurement cycle. */
-	run_cycle_test();
+	run_cycle_test(reset_cause);
 	return 0;
 #endif
+
+	ARG_UNUSED(reset_cause);
 
 	err = nrf_modem_lib_init();
 	if (err != 0) {

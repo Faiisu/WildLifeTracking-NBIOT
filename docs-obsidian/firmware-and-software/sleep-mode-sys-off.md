@@ -4,7 +4,7 @@ tags: [firmware, sleep-mode, system-off, lte, mqtt, power-testing]
 category: firmware
 app_path: myprojects/experiments/sleep_mode_sys_off
 status: hardware-tested
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # Sleep Mode 2: nRF9160 System OFF (`myprojects/experiments/sleep_mode_sys_off/`)
@@ -24,6 +24,25 @@ System 2 deep-sleep firmware entering **nRF9160 System OFF** via `sys_poweroff()
 The sleep time follows the LIS2DH12 internal oscillator and may differ from the setting by about one sample; measure it from the power trace. The cycle needs the 3.3 V rail, and so the LIS2DH12, to stay powered in System OFF; on the project board it did (run 003). If it does not, the board stays off until `MODE` is pressed.
 
 **Serial log (default build, both flows; `release.conf` turns logging and the UART off):** UART0 at 115200 8N1 (TX `P0.06`, RX `P0.05`) through the USB-C serial bridge, on macOS `/dev/tty.SLAB_USBtoUART`, for example `screen /dev/tty.SLAB_USBtoUART 115200`. RTT is off (`CONFIG_USE_SEGGER_RTT=n`). The log shows a banner, the reset cause, the INT1 level at boot (`high` means the LIS2DH12 timer woke the board; `low` means power-on, reset, or `MODE`), the boot time, one `[CYCLE] awake n/N s` line per second, and `[CYCLE] SYSTEM OFF` with the uptime. The busy loop never yields, so the app processes the deferred log queue itself (`LOG_PROCESS()`) after each line. Before `sys_poweroff()` the app suspends UART0 so its pins stop driving the bridge. The serial port stays open across wakes because the bridge is on the USB side. With USB connected the board runs from VBUS, so the battery-path power monitor does not see the board current; take power figures from the `release.conf` build on battery only, without USB or a debugger (with a debugger attached the nRF9160 only emulates System OFF).
+
+### Event Log in Flash (`CONFIG_SLEEP_APP_EVENT_LOG`, default `y`)
+
+The board records its own cycles, including in the `release.conf` build, so a power trace can be checked against what the firmware did. `src/event_log.c` appends two 16-byte records per cycle to the `nvs_storage` partition (64 KB of internal flash at `0xd8000`):
+
+- `BOOT`: the wake source (`timer`, `MODE`, `power-on`, `reset pin`, `software`, `debugger`, `other`). `timer` means INT1 was already high, sampled before the LIS2DH12 driver resets the sensor.
+- `SLEEP`: the uptime just before System OFF and the result of arming the timer (`ok` or a negative errno).
+
+The log survives System OFF, power loss, and reflashing an image that does not use that partition for something else. When it is full, the oldest 4 KB (256 records) is erased. There is no wall clock: uptime restarts at every boot and the time spent in System OFF is not recorded, so take sleep duration from the power trace.
+
+Read it over J-Link with the board powered, from the repository root, with `nrfutil` on the `PATH` or passed as `--nrfutil <path>`:
+
+```bash
+python3 myprojects/experiments/sleep_mode_sys_off/tools/read_event_log.py --csv log.csv
+```
+
+Read after the measurement, not during it: an attached debugger makes System OFF emulated until the board is power-cycled. Reading did not disturb the cycle on the bench (2026-12-24), but halting the CPU with J-Link Commander during the awake phase stopped the cycle until a reset.
+
+Host test, which runs the real writer against the real decoder: `python3 myprojects/experiments/sleep_mode_sys_off/tests/test_event_log.py`.
 
 Setting `CONFIG_SLEEP_APP_CYCLE_TEST=n` without removing the two cycle lines from `prj.conf` gives a harmless Kconfig warning for each.
 
@@ -60,6 +79,8 @@ west build -p always -b sparkfun_thing_plus/nrf9160/ns \
 west build -p always -b sparkfun_thing_plus/nrf9160/ns \
   myprojects/experiments/sleep_mode_sys_off --sysbuild -- -DEXTRA_CONF_FILE=release.conf
 ```
+
+Flash with `west flash --softreset`. On the bench J-Link (2026-12-24) the default pin reset left the CPU halted after flashing, so the cycle did not start until another reset or a power cycle.
 
 ## Related Notes
 - [[firmware-and-software/sleep-mode-psm|Sleep Mode 1: System ON Idle + PSM]]

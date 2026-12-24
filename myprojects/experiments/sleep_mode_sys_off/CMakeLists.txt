@@ -28,3 +28,4 @@ target_sources(app PRIVATE
   src/main.c
   src/tracker_mqtt.c
 )
+target_sources_ifdef(CONFIG_SLEEP_APP_EVENT_LOG app PRIVATE src/event_log.c)
