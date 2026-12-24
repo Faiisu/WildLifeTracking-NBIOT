@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Split an awake / System OFF power cycle into phases and print their statistics.
 
-Usage: cycle_stats.py <esp32_power_monitor.db> <start> <end> [threshold_ma]
+Usage: cycle_stats.py <esp32_power_monitor.db | trace.csv> <start> <end> [threshold_ma]
   start, end    Asia/Bangkok (UTC+07:00) times, for example "2026-12-04 14:55:50"
   threshold_ma  current that separates the awake (above) and off (below) levels;
                 default 9.2 mA, between the two levels of run 003
+A CSV trace has the columns time_utc7, current_ma, load_v (see data/).
 The database is opened read-only. Samples at or below 0.5 mA, or negative, end the
 analysis window (board off, USB power, or charging). Phases shorter than 5 s are
 boot transitions and are counted separately.
 """
+import csv
 import datetime as dt
 import sqlite3
 import statistics
@@ -22,16 +24,26 @@ def to_ns(text):
     return int(dt.datetime.fromisoformat(text).replace(tzinfo=TZ).timestamp() * 1e9)
 
 
+def load_rows(path, start_ns, end_ns):
+    """Return (time_ns, current_ma, load_v) rows inside the window, in time order."""
+    if path.endswith(".csv"):
+        with open(path, newline="") as source:
+            rows = [(to_ns(r["time_utc7"]), float(r["current_ma"]), float(r["load_v"]))
+                    for r in csv.DictReader(source)]
+        return [r for r in rows if start_ns <= r[0] <= end_ns]
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    return db.execute(
+        "SELECT time_ns, channel0_current_ma, channel0_load_v FROM measurements "
+        "WHERE time_ns BETWEEN ? AND ? AND channel0_current_ma IS NOT NULL ORDER BY time_ns",
+        (start_ns, end_ns),
+    ).fetchall()
+
+
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     threshold = float(sys.argv[4]) if len(sys.argv) > 4 else 9.2
-    db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
-    rows = db.execute(
-        "SELECT time_ns, channel0_current_ma, channel0_load_v FROM measurements "
-        "WHERE time_ns BETWEEN ? AND ? AND channel0_current_ma IS NOT NULL ORDER BY time_ns",
-        (to_ns(sys.argv[2]), to_ns(sys.argv[3])),
-    ).fetchall()
+    rows = load_rows(sys.argv[1], to_ns(sys.argv[2]), to_ns(sys.argv[3]))
     if not rows:
         sys.exit("no samples in the window")
 

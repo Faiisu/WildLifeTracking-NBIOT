@@ -1,0 +1,25 @@
+seq,event,wake,uptime_ms,result
+37,BOOT,timer,376,0
+38,BOOT,reset pin,374,0
+39,SLEEP,other,10387,0
+40,BOOT,timer,372,0
+41,SLEEP,other,10385,0
+42,BOOT,timer,370,0
+43,SLEEP,other,10382,0
+44,BOOT,timer,369,0
+45,SLEEP,other,10379,0
+46,BOOT,timer,372,0
+47,SLEEP,other,10381,0
+48,BOOT,timer,370,0
+49,SLEEP,other,10382,0
+50,BOOT,timer,372,0
+51,SLEEP,other,10383,0
+52,BOOT,timer,371,0
+53,SLEEP,other,10384,0
+54,BOOT,timer,372,0
+55,SLEEP,other,10387,0
+56,BOOT,timer,373,0
+57,SLEEP,other,10389,0
+58,BOOT,timer,374,0
+59,SLEEP,other,10386,0
+60,BOOT,timer,372,0

@@ -11,7 +11,7 @@ updated: 2026-12-24
 
 System 2 deep-sleep firmware entering **nRF9160 System OFF** via `sys_poweroff()` (`CONFIG_POWEROFF=y`). It has two flows, selected by `CONFIG_SLEEP_APP_CYCLE_TEST`:
 
-- **Power cycle test (default since 2026-12-04, `y`):** awake for a fixed time, System OFF for a fixed time, repeated. **Run on hardware on 2026-12-04;** cycle timing and System OFF power are in [experiment 0006, run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md).
+- **Power cycle test (default since 2026-12-04, `y`):** awake for a fixed time, System OFF for a fixed time, repeated. **Run on hardware on 2026-12-04;** cycle timing and System OFF power are in [experiment 0006, run 003](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-003.md); [run 005](../experiments/0006-lte-vs-gnss-and-sleep-power/runs/run-005.md) checks the cycles against the event log.
 - **LTE flow (`n`):** one LTE Cell-ID + MQTT upload, then System OFF until `MODE`. This is the flow that was run on hardware.
 
 ## Power Cycle Test (`CONFIG_SLEEP_APP_CYCLE_TEST=y`)
